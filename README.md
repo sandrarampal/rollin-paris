@@ -15,8 +15,8 @@ Application d'organisation de parties de jeux de rôle, avec deux modules :
 
 ```
 apps/
-  api/   # API NestJS + schéma Prisma
-  web/   # Frontend Next.js
+  backend/   # API NestJS + schéma Prisma
+  frontend/   # Frontend Next.js
 ```
 
 ## Démarrage
