@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx --yes create-next-app@latest web --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --use-npm --skip-install --no-turbopack)",
+      "Bash(rm -rf /Users/sandrarampal/Alternance/Projects/Rollin_Paris/apps/web/.git *)",
+      "Bash(npm install *)",
+      "Bash(npm run *)",
+      "Bash(docker --version)",
+      "Bash(docker compose *)",
+      "Bash(open -a Docker)",
+      "Bash(lsof -nP -iTCP:5432 -sTCP:LISTEN)"
+    ]
+  }
+}

@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  pseudo    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizedEvents     Event[]              @relation("EventOrganizer")
+  eventParticipations EventParticipant[]
+  gmCampaigns         Campaign[]           @relation("CampaignGameMaster")
+  campaignMemberships CampaignMembership[]
+  characters          Character[]
+
+  @@map("users")
+}
+
+model Location {
+  id          String  @id @default(uuid())
+  name        String
+  address     String
+  city        String
+  postalCode  String?
+  description String?
+  capacity    Int?
+
+  events Event[]
+
+  @@map("locations")
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+model Event {
+  id          String      @id @default(uuid())
+  title       String
+  description String?
+  gameSystem  String?
+  startsAt    DateTime
+  endsAt      DateTime
+  maxPlayers  Int?
+  status      EventStatus @default(DRAFT)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  location   Location @relation(fields: [locationId], references: [id])
+  locationId String
+
+  organizer   User   @relation("EventOrganizer", fields: [organizerId], references: [id])
+  organizerId String
+
+  participants EventParticipant[]
+
+  @@map("events")
+}
+
+enum EventParticipantRole {
+  ORGANIZER
+  GAME_MASTER
+  PLAYER
+}
+
+enum ParticipationStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
+model EventParticipant {
+  id       String               @id @default(uuid())
+  role     EventParticipantRole @default(PLAYER)
+  status   ParticipationStatus  @default(PENDING)
+  joinedAt DateTime             @default(now())
+
+  event   Event  @relation(fields: [eventId], references: [id])
+  eventId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  @@unique([eventId, userId])
+  @@map("event_participants")
+}
+
+enum CampaignStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+model Campaign {
+  id          String         @id @default(uuid())
+  name        String
+  description String?
+  gameSystem  String?
+  status      CampaignStatus @default(ACTIVE)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  gameMaster   User   @relation("CampaignGameMaster", fields: [gameMasterId], references: [id])
+  gameMasterId String
+
+  memberships CampaignMembership[]
+  characters  Character[]
+
+  @@map("campaigns")
+}
+
+enum CampaignRole {
+  GAME_MASTER
+  PLAYER
+}
+
+model CampaignMembership {
+  id       String       @id @default(uuid())
+  role     CampaignRole @default(PLAYER)
+  joinedAt DateTime     @default(now())
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaignId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  @@unique([campaignId, userId])
+  @@map("campaign_memberships")
+}
+
+model Character {
+  id        String   @id @default(uuid())
+  name      String
+  class     String?
+  race      String?
+  level     Int?     @default(1)
+  bio       String?
+  stats     Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaignId String
+
+  player   User   @relation(fields: [playerId], references: [id])
+  playerId String
+
+  @@map("characters")
+}
