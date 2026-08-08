@@ -8,19 +8,55 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  pseudo    String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(uuid())
+  email        String   @unique
+  pseudo       String
+  passwordHash String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  organizedEvents     Event[]              @relation("EventOrganizer")
-  eventParticipations EventParticipant[]
-  gmCampaigns         Campaign[]           @relation("CampaignGameMaster")
-  campaignMemberships CampaignMembership[]
-  characters          Character[]
+  organizedSessions    Session[]             @relation("SessionGameMaster")
+  sessionParticipation SessionParticipant[]
+  gmCampaigns          Campaign[]            @relation("CampaignGameMaster")
+  campaignMemberships  CampaignMembership[]
+  campaignApplications CampaignApplication[]
+  characters           Character[]
 
   @@map("users")
+}
+
+model GameSystem {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  tags      GameSystemTag[]
+  campaigns Campaign[]
+  sessions  Session[]
+
+  @@map("game_systems")
+}
+
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+
+  gameSystems GameSystemTag[]
+
+  @@map("tags")
+}
+
+model GameSystemTag {
+  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
+  gameSystemId String
+
+  tag   Tag    @relation(fields: [tagId], references: [id])
+  tagId String
+
+  @@id([gameSystemId, tagId])
+  @@map("game_system_tags")
 }
 
 model Location {
@@ -32,92 +68,120 @@ model Location {
   description String?
   capacity    Int?
 
-  events Event[]
+  availabilities LocationAvailability[]
+  sessions       Session[]
 
   @@map("locations")
 }
 
-enum EventStatus {
-  DRAFT
-  PUBLISHED
-  CANCELLED
-  COMPLETED
-}
-
-model Event {
-  id          String      @id @default(uuid())
-  title       String
-  description String?
-  gameSystem  String?
-  startsAt    DateTime
-  endsAt      DateTime
-  maxPlayers  Int?
-  status      EventStatus @default(DRAFT)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+// One row per available time slot on a given date (a location can have
+// several separate slots the same day, e.g. 19h-20h and 21h-23h).
+model LocationAvailability {
+  id        String   @id @default(uuid())
+  date      DateTime @db.Date
+  startTime String
+  endTime   String
 
   location   Location @relation(fields: [locationId], references: [id])
   locationId String
 
-  organizer   User   @relation("EventOrganizer", fields: [organizerId], references: [id])
-  organizerId String
-
-  participants EventParticipant[]
-
-  @@map("events")
-}
-
-enum EventParticipantRole {
-  ORGANIZER
-  GAME_MASTER
-  PLAYER
-}
-
-enum ParticipationStatus {
-  PENDING
-  CONFIRMED
-  DECLINED
-  CANCELLED
-}
-
-model EventParticipant {
-  id       String               @id @default(uuid())
-  role     EventParticipantRole @default(PLAYER)
-  status   ParticipationStatus  @default(PENDING)
-  joinedAt DateTime             @default(now())
-
-  event   Event  @relation(fields: [eventId], references: [id])
-  eventId String
-
-  user   User   @relation(fields: [userId], references: [id])
-  userId String
-
-  @@unique([eventId, userId])
-  @@map("event_participants")
+  @@map("location_availabilities")
 }
 
 enum CampaignStatus {
-  ACTIVE
+  OPEN
+  CLOSED
   PAUSED
   COMPLETED
 }
 
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  EXPERT
+  ALL_LEVELS
+}
+
 model Campaign {
-  id          String         @id @default(uuid())
-  name        String
-  description String?
-  gameSystem  String?
-  status      CampaignStatus @default(ACTIVE)
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
+  id                     String           @id @default(uuid())
+  name                   String
+  description            String?
+  status                 CampaignStatus   @default(OPEN)
+  maxPlayers             Int?
+  // "Durée moyenne des sessions" badge, in minutes (e.g. 180 = 3h)
+  averageSessionDuration Int?
+  experienceLevel        ExperienceLevel?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
+  gameSystemId String
 
   gameMaster   User   @relation("CampaignGameMaster", fields: [gameMasterId], references: [id])
   gameMasterId String
 
-  memberships CampaignMembership[]
-  characters  Character[]
+  questions    CampaignQuestion[]
+  applications CampaignApplication[]
+  memberships  CampaignMembership[]
+  sessions     Session[]
+  characters   Character[]
 
   @@map("campaigns")
+}
+
+// Custom question asked by the GM to anyone applying to join the campaign
+// (shown as "Questions organisateur" on the campaign page).
+model CampaignQuestion {
+  id       String @id @default(uuid())
+  question String
+  order    Int    @default(0)
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaignId String
+
+  answers CampaignApplicationAnswer[]
+
+  @@map("campaign_questions")
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+// A player's application to join an open campaign, with their answers to
+// the GM's questions (the "Rejoindre la campagne" flow).
+model CampaignApplication {
+  id        String            @id @default(uuid())
+  message   String?
+  status    ApplicationStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+
+  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaignId String
+
+  applicant   User   @relation(fields: [applicantId], references: [id])
+  applicantId String
+
+  answers CampaignApplicationAnswer[]
+
+  @@unique([campaignId, applicantId])
+  @@map("campaign_applications")
+}
+
+model CampaignApplicationAnswer {
+  id     String @id @default(uuid())
+  answer String
+
+  application   CampaignApplication @relation(fields: [applicationId], references: [id])
+  applicationId String
+
+  question   CampaignQuestion @relation(fields: [questionId], references: [id])
+  questionId String
+
+  @@unique([applicationId, questionId])
+  @@map("campaign_application_answers")
 }
 
 enum CampaignRole {
@@ -158,4 +222,73 @@ model Character {
   playerId String
 
   @@map("characters")
+}
+
+enum SessionStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+// A single game session ("séance") — either a standalone one-shot booked at
+// a location, or one séance of a Campaign. Matches the "Sessions" nav item,
+// the dashboard's upcoming-sessions cards and a campaign's "Prochaines
+// séances" list.
+model Session {
+  id           String        @id @default(uuid())
+  title        String
+  theme        String?
+  startsAt     DateTime
+  endsAt       DateTime
+  maxPlayers   Int?
+  status       SessionStatus @default(DRAFT)
+  // Note left for the venue's staff when booking the slot (reservation modal)
+  locationNote String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  campaign   Campaign? @relation(fields: [campaignId], references: [id])
+  campaignId String?
+
+  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
+  gameSystemId String
+
+  location   Location @relation(fields: [locationId], references: [id])
+  locationId String
+
+  gameMaster   User   @relation("SessionGameMaster", fields: [gameMasterId], references: [id])
+  gameMasterId String
+
+  participants SessionParticipant[]
+
+  @@map("sessions")
+}
+
+enum SessionParticipantRole {
+  GAME_MASTER
+  PLAYER
+}
+
+enum ParticipationStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
+model SessionParticipant {
+  id       String                 @id @default(uuid())
+  role     SessionParticipantRole @default(PLAYER)
+  status   ParticipationStatus    @default(PENDING)
+  joinedAt DateTime               @default(now())
+
+  session   Session @relation(fields: [sessionId], references: [id])
+  sessionId String
+
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+
+  @@unique([sessionId, userId])
+  @@map("session_participants")
 }
