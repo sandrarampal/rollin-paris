@@ -14,5 +14,8 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
+  },
+  "dependencies": {
+    "@nestjs/swagger": "^11.4.6"
   }
 }

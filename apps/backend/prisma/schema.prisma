@@ -108,8 +108,7 @@ model Campaign {
   description            String?
   status                 CampaignStatus   @default(OPEN)
   maxPlayers             Int?
-  // "Durée moyenne des sessions" badge, in minutes (e.g. 180 = 3h)
-  averageSessionDuration Int?
+  averageSessionDuration Int? //Durée en minutes
   experienceLevel        ExperienceLevel?
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
