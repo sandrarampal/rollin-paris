@@ -1,6 +1,14 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  isRecordNotFoundError,
+  isUniqueConstraintError,
+} from '../../prisma/prisma-error.util';
 import { User } from './user.interface';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -50,36 +58,80 @@ export class UsersService {
 
     const passwordHash = await bcrypt.hash(createUserDto.password, SALT_ROUNDS);
 
-    return this.prisma.user.create({
-      data: {
-        email: createUserDto.email,
-        pseudo: createUserDto.pseudo,
-        avatarUrl: createUserDto.avatarUrl,
-        passwordHash,
-      },
-      select: SAFE_SELECT,
-    });
+    try {
+      return await this.prisma.user.create({
+        data: {
+          email: createUserDto.email,
+          pseudo: createUserDto.pseudo,
+          avatarUrl: createUserDto.avatarUrl,
+          passwordHash,
+        },
+        select: SAFE_SELECT,
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          `A user with email ${createUserDto.email} already exists`,
+        );
+      }
+      throw error;
+    }
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     await this.findOne(id);
 
-    const { password, ...rest } = updateUserDto;
+    const { password, email, ...rest } = updateUserDto;
 
-    return this.prisma.user.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(password
-          ? { passwordHash: await bcrypt.hash(password, SALT_ROUNDS) }
-          : {}),
-      },
-      select: SAFE_SELECT,
-    });
+    // Vérification que l'email n'existe pas déjà
+    if (email) {
+      const existing = await this.prisma.user.findUnique({
+        where: { email },
+      });
+
+      // Vérification que l'email existant n'est pas celui de l'utilisateur effectuant la requête
+      if (existing && existing.id !== id) {
+        throw new ConflictException(
+          `A user with email ${email} already exists`,
+        );
+      }
+    }
+
+    try {
+      return await this.prisma.user.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(email ? { email } : {}),
+          ...(password
+            ? { passwordHash: await bcrypt.hash(password, SALT_ROUNDS) }
+            : {}),
+        },
+        select: SAFE_SELECT,
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new ConflictException(
+          `A user with email ${email} already exists`,
+        );
+      }
+      if (isRecordNotFoundError(error)) {
+        throw new NotFoundException(`User with id ${id} not found`);
+      }
+      throw error;
+    }
   }
 
-  async remove(id: string): Promise<User> {
+  async remove(id: string): Promise<void> {
     await this.findOne(id);
-    return this.prisma.user.delete({ where: { id }, select: SAFE_SELECT });
+
+    try {
+      await this.prisma.user.delete({ where: { id } });
+    } catch (error) {
+      if (isRecordNotFoundError(error)) {
+        throw new NotFoundException(`User with id ${id} not found`);
+      }
+      throw error;
+    }
   }
 }
