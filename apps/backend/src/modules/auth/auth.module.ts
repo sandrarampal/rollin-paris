@@ -24,6 +24,7 @@ import { UsersModule } from '../users/users.module';
   providers: [
     AuthService,
     JwtAuthGuard,
+    // APP_GUARD applique JwtAuthGuard à toutes les routes de l'application
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   exports: [JwtAuthGuard, JwtModule],

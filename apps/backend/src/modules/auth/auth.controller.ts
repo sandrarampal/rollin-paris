@@ -14,6 +14,7 @@ export class AuthController {
     private readonly usersService: UsersService,
   ) {}
 
+  // @Public() exempte ces routes du JwtAuthGuard globa
   @Public()
   @Post('register')
   @HttpCode(201)
@@ -28,6 +29,8 @@ export class AuthController {
     return this.authService.login(loginDto);
   }
 
+  // Pas de @Public() ici : le guard global exige un Bearer token valide.
+  // @CurrentUser() récupère le payload JWT posé par le guard sur request.user.
   @Get('me')
   me(@CurrentUser() user: JwtPayload) {
     return this.usersService.findOne(user.sub);
