@@ -9,6 +9,7 @@ import { EventsModule } from './modules/events/events.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { CharactersModule } from './modules/characters/characters.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { GameSystemsModule } from './modules/game-systems/game-systems.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { AuthModule } from './modules/auth/auth.module';
     EventsModule,
     CampaignsModule,
     CharactersModule,
+    GameSystemsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

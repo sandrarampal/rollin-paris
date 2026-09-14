@@ -242,7 +242,6 @@ model Session {
   endsAt       DateTime
   maxPlayers   Int?
   status       SessionStatus @default(DRAFT)
-  // Note left for the venue's staff when booking the slot (reservation modal)
   locationNote String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
