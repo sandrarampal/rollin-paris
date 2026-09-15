@@ -9,7 +9,7 @@ export class GameSystemsService {
 
   create(createGameSystemDto: CreateGameSystemDto) {
     return this.prisma.gameSystem.create({
-      data: CreateGameSystemDto,
+      data: createGameSystemDto,
     });
   }
 
@@ -26,7 +26,7 @@ export class GameSystemsService {
   update(id: string, updateGameSystemDto: UpdateGameSystemDto) {
     return this.prisma.gameSystem.update({
       where: { id },
-      data: UpdateGameSystemDto,
+      data: updateGameSystemDto,
     });
   }
 
