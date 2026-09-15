@@ -5,7 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Post,
   Put,
 } from '@nestjs/common';
@@ -23,7 +23,7 @@ export class CampaignsController {
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.campaignsService.findOne(id);
   }
 
@@ -35,7 +35,7 @@ export class CampaignsController {
 
   @Put(':id')
   update(
-    @Param('id', ParseIntPipe) id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCarDto: UpdateCampaignDto,
   ) {
     return this.campaignsService.update(id, updateCarDto);
@@ -43,7 +43,7 @@ export class CampaignsController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseIntPipe) id: string) {
+  remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.campaignsService.remove(id);
   }
 }
