@@ -27,14 +27,14 @@ export class CampaignsService {
     });
   }
 
-  async create(createCampaignDto: CreateCampaignDto) {
+  async create(createCampaignDto: CreateCampaignDto, gameMasterId: string) {
     const gameMaster = await this.prisma.user.findUnique({
-      where: { id: createCampaignDto.gameMasterId },
+      where: { id: gameMasterId },
     });
 
     if (!gameMaster) {
       throw new NotFoundException(
-        `Game Master with id ${createCampaignDto.gameMasterId} not found`,
+        `Game Master with id ${gameMasterId} not found`,
       );
     }
 
@@ -49,7 +49,7 @@ export class CampaignsService {
     }
 
     return this.prisma.campaign.create({
-      data: createCampaignDto,
+      data: { ...createCampaignDto, gameMasterId },
     });
   }
 

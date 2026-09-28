@@ -41,10 +41,5 @@ export class UpdateCampaignDto {
   @IsString()
   @IsNotEmpty()
   @IsOptional()
-  gameMasterId?: string;
-
-  @IsString()
-  @IsNotEmpty()
-  @IsOptional()
   gameSystemId?: string;
 }

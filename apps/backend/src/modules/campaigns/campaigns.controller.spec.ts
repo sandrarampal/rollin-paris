@@ -77,9 +77,9 @@ describe('CampaignsController', () => {
     };
     campaignsService.create.mockResolvedValue(campaign);
 
-    const result = await controller.create(dto);
+    const result = await controller.create(dto, 'gm-1');
 
-    expect(campaignsService.create).toHaveBeenCalledWith(dto);
+    expect(campaignsService.create).toHaveBeenCalledWith(dto, 'gm-1');
     expect(result).toBe(campaign);
   });
 

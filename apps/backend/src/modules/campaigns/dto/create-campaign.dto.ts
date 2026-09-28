@@ -38,9 +38,5 @@ export class CreateCampaignDto {
 
   @IsString()
   @IsNotEmpty()
-  gameMasterId: string;
-
-  @IsString()
-  @IsNotEmpty()
   gameSystemId: string;
 }
