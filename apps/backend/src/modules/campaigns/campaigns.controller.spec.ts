@@ -88,18 +88,22 @@ describe('CampaignsController', () => {
     const updated = { ...campaign, ...dto };
     campaignsService.update.mockResolvedValue(updated);
 
-    const result = await controller.update(campaign.id, dto);
+    const result = await controller.update(campaign.id, dto, 'user-1');
 
-    expect(campaignsService.update).toHaveBeenCalledWith(campaign.id, dto);
+    expect(campaignsService.update).toHaveBeenCalledWith(
+      campaign.id,
+      dto,
+      'user-1',
+    );
     expect(result).toEqual(updated);
   });
 
   it('remove delegates to CampaignsService.remove', async () => {
     campaignsService.remove.mockResolvedValue(campaign);
 
-    const result = await controller.remove(campaign.id);
+    const result = await controller.remove(campaign.id, 'user-1');
 
-    expect(campaignsService.remove).toHaveBeenCalledWith(campaign.id);
+    expect(campaignsService.remove).toHaveBeenCalledWith(campaign.id, 'user-1');
     expect(result).toBe(campaign);
   });
 });

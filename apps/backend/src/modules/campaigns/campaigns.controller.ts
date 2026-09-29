@@ -41,13 +41,17 @@ export class CampaignsController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCarDto: UpdateCampaignDto,
+    @CurrentUser('sub') userId: string,
   ) {
-    return this.campaignsService.update(id, updateCarDto);
+    return this.campaignsService.update(id, updateCarDto, userId);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.campaignsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.campaignsService.remove(id, userId);
   }
 }
