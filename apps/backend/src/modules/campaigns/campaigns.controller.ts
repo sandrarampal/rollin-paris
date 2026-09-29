@@ -12,6 +12,7 @@ import {
 import { CampaignsService } from './campaigns.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('campaigns')
 export class CampaignsController {
@@ -29,21 +30,28 @@ export class CampaignsController {
 
   @Post()
   @HttpCode(201)
-  create(@Body() createCarDto: CreateCampaignDto) {
-    return this.campaignsService.create(createCarDto);
+  create(
+    @Body() createCarDto: CreateCampaignDto,
+    @CurrentUser('sub') gameMasterId: string,
+  ) {
+    return this.campaignsService.create(createCarDto, gameMasterId);
   }
 
   @Put(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateCarDto: UpdateCampaignDto,
+    @CurrentUser('sub') userId: string,
   ) {
-    return this.campaignsService.update(id, updateCarDto);
+    return this.campaignsService.update(id, updateCarDto, userId);
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.campaignsService.remove(id);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.campaignsService.remove(id, userId);
   }
 }

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Campaign } from './campaign.interface';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
@@ -27,14 +31,14 @@ export class CampaignsService {
     });
   }
 
-  async create(createCampaignDto: CreateCampaignDto) {
+  async create(createCampaignDto: CreateCampaignDto, gameMasterId: string) {
     const gameMaster = await this.prisma.user.findUnique({
-      where: { id: createCampaignDto.gameMasterId },
+      where: { id: gameMasterId },
     });
 
     if (!gameMaster) {
       throw new NotFoundException(
-        `Game Master with id ${createCampaignDto.gameMasterId} not found`,
+        `Game Master with id ${gameMasterId} not found`,
       );
     }
 
@@ -49,18 +53,41 @@ export class CampaignsService {
     }
 
     return this.prisma.campaign.create({
-      data: createCampaignDto,
+      data: { ...createCampaignDto, gameMasterId },
     });
   }
 
-  update(id: string, updateCampaignDto: UpdateCampaignDto) {
+  async update(
+    id: string,
+    updateCampaignDto: UpdateCampaignDto,
+    userId: string,
+  ) {
+    await this.assertIsGameMaster(id, userId);
     return this.prisma.campaign.update({
       where: { id },
       data: updateCampaignDto,
     });
   }
 
-  remove(id: string) {
+  async remove(id: string, userId: string) {
+    await this.assertIsGameMaster(id, userId);
     return this.prisma.campaign.delete({ where: { id } });
+  }
+
+  private async assertIsGameMaster(campaignId: string, userId: string) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { gameMasterId: true },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException(`Campaign with ${campaignId} not found`);
+    }
+
+    if (campaign.gameMasterId !== userId) {
+      throw new ForbiddenException(
+        'Only the game master can modify this campaign',
+      );
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CampaignStatus } from '@prisma/client';
 import { CampaignsService } from './campaigns.service';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -19,6 +19,7 @@ describe('CampaignsService', () => {
   };
 
   const gameMaster = { id: 'gm-1', pseudo: 'gm' };
+  const playerUser = { id: 'pc-1', pseudo: 'player' };
   const gameSystem = { id: 'gs-1', name: 'Dungeons & Dragons' };
 
   const campaign = {
@@ -109,14 +110,15 @@ describe('CampaignsService', () => {
     const dto = {
       name: campaign.name,
       status: CampaignStatus.OPEN,
-      gameMasterId: gameMaster.id,
       gameSystemId: gameSystem.id,
     };
 
     it('throws NotFoundException when the game master does not exist', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
+      await expect(service.create(dto, gameMaster.id)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(prisma.gameSystem.findUnique).not.toHaveBeenCalled();
       expect(prisma.campaign.create).not.toHaveBeenCalled();
     });
@@ -125,7 +127,9 @@ describe('CampaignsService', () => {
       prisma.user.findUnique.mockResolvedValue(gameMaster);
       prisma.gameSystem.findUnique.mockResolvedValue(null);
 
-      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
+      await expect(service.create(dto, gameMaster.id)).rejects.toThrow(
+        NotFoundException,
+      );
       expect(prisma.campaign.create).not.toHaveBeenCalled();
     });
 
@@ -134,27 +138,57 @@ describe('CampaignsService', () => {
       prisma.gameSystem.findUnique.mockResolvedValue(gameSystem);
       prisma.campaign.create.mockResolvedValue(campaign);
 
-      const result = await service.create(dto);
+      const result = await service.create(dto, gameMaster.id);
 
       expect(prisma.user.findUnique).toHaveBeenCalledWith({
-        where: { id: dto.gameMasterId },
+        where: { id: gameMaster.id },
       });
       expect(prisma.gameSystem.findUnique).toHaveBeenCalledWith({
         where: { id: dto.gameSystemId },
       });
-      expect(prisma.campaign.create).toHaveBeenCalledWith({ data: dto });
+      expect(prisma.campaign.create).toHaveBeenCalledWith({
+        data: { ...dto, gameMasterId: gameMaster.id },
+      });
       expect(result).toEqual(campaign);
     });
   });
 
   describe('update', () => {
-    it('updates the campaign with the provided data', async () => {
-      const dto = { name: 'Renamed campaign' };
+    const dto = { name: 'Renamed campaign' };
+
+    it('throws NotFoundException when the campaign does not exist', async () => {
+      prisma.campaign.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update('missing-id', dto, gameMaster.id),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.campaign.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ForbiddenException when the user is not the game master', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
+
+      await expect(
+        service.update(campaign.id, dto, playerUser.id),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.campaign.update).not.toHaveBeenCalled();
+    });
+
+    it('updates the campaign when the user is the game master', async () => {
       const updated = { ...campaign, ...dto };
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
       prisma.campaign.update.mockResolvedValue(updated);
 
-      const result = await service.update(campaign.id, dto);
+      const result = await service.update(campaign.id, dto, gameMaster.id);
 
+      expect(prisma.campaign.findUnique).toHaveBeenCalledWith({
+        where: { id: campaign.id },
+        select: { gameMasterId: true },
+      });
       expect(prisma.campaign.update).toHaveBeenCalledWith({
         where: { id: campaign.id },
         data: dto,
@@ -164,11 +198,38 @@ describe('CampaignsService', () => {
   });
 
   describe('remove', () => {
-    it('deletes the campaign matching the id', async () => {
+    it('throws NotFoundException when the campaign does not exist', async () => {
+      prisma.campaign.findUnique.mockResolvedValue(null);
+
+      await expect(service.remove('missing-id', gameMaster.id)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.campaign.delete).not.toHaveBeenCalled();
+    });
+
+    it('throws ForbiddenException when the user is not the game master', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
+
+      await expect(service.remove(campaign.id, playerUser.id)).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(prisma.campaign.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes the campaign when the user is the game master', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
       prisma.campaign.delete.mockResolvedValue(campaign);
 
-      const result = await service.remove(campaign.id);
+      const result = await service.remove(campaign.id, gameMaster.id);
 
+      expect(prisma.campaign.findUnique).toHaveBeenCalledWith({
+        where: { id: campaign.id },
+        select: { gameMasterId: true },
+      });
       expect(prisma.campaign.delete).toHaveBeenCalledWith({
         where: { id: campaign.id },
       });

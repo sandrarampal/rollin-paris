@@ -39,7 +39,6 @@ export class UpdateCampaignDto {
   experienceLevel?: ExperienceLevel;
 
   @IsString()
-  @IsNotEmpty()
   @IsOptional()
   gameMasterId?: string;
 
