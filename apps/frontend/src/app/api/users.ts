@@ -12,21 +12,21 @@ export function getUsers(): Promise<User[]> {
 }
 
 export function getUser(id: string): Promise<User> {
-  return apiFetch<User>(`/users/${id}`);
+  return apiFetch<User>(`/users/me`);
 }
 
 export function updateUsers(
   payload: UpdateUserPayload,
   id: string,
 ): Promise<User> {
-  return apiFetch<User>(`/users/${id}`, {
+  return apiFetch<User>(`/users/me`, {
     method: "PUT",
     body: JSON.stringify(payload),
   });
 }
 
 export function deleteUser(id: string): Promise<void> {
-  return apiFetch(`/users/${id}`, {
+  return apiFetch(`/users/me`, {
     method: "DELETE",
   });
 }
