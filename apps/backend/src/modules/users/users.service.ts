@@ -78,9 +78,9 @@ export class UsersService {
     }
   }
 
+  // L'id provient du JWT (routes /me) : pas de pré-vérification d'existence,
+  // un compte supprimé entre-temps est géré par le catch P2025 ci-dessous.
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-    await this.findOne(id);
-
     const { password, email, ...rest } = updateUserDto;
 
     // Vérification que l'email n'existe pas déjà
@@ -123,8 +123,6 @@ export class UsersService {
   }
 
   async remove(id: string): Promise<void> {
-    await this.findOne(id);
-
     try {
       await this.prisma.user.delete({ where: { id } });
     } catch (error) {

@@ -141,19 +141,11 @@ describe('UsersService', () => {
   });
 
   describe('update', () => {
-    it('throws NotFoundException when the user does not exist', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
-
-      await expect(
-        service.update('missing-id', { pseudo: 'new-name' }),
-      ).rejects.toThrow(NotFoundException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
-    });
-
     it('throws ConflictException when the new email belongs to another user', async () => {
-      prisma.user.findUnique
-        .mockResolvedValueOnce(safeUser) // findOne check
-        .mockResolvedValueOnce({ ...safeUser, id: 'other-user' }); // email check
+      prisma.user.findUnique.mockResolvedValueOnce({
+        ...safeUser,
+        id: 'other-user',
+      });
 
       await expect(
         service.update(safeUser.id, { email: 'taken@example.com' }),
@@ -162,9 +154,7 @@ describe('UsersService', () => {
     });
 
     it('allows keeping the same email for the same user', async () => {
-      prisma.user.findUnique
-        .mockResolvedValueOnce(safeUser)
-        .mockResolvedValueOnce(safeUser);
+      prisma.user.findUnique.mockResolvedValueOnce(safeUser);
       prisma.user.update.mockResolvedValue(safeUser);
 
       const result = await service.update(safeUser.id, {
@@ -175,7 +165,6 @@ describe('UsersService', () => {
     });
 
     it('hashes the new password when provided', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce(safeUser);
       prisma.user.update.mockResolvedValue(safeUser);
 
       await service.update(safeUser.id, { password: 'new-password123' });
@@ -189,7 +178,6 @@ describe('UsersService', () => {
     });
 
     it('translates a unique constraint race into ConflictException', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce(safeUser);
       prisma.user.update.mockRejectedValue(uniqueConstraintError);
 
       await expect(
@@ -197,28 +185,17 @@ describe('UsersService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('translates a record-not-found race into NotFoundException', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce(safeUser);
+    it('throws NotFoundException when the user no longer exists', async () => {
       prisma.user.update.mockRejectedValue(recordNotFoundError);
 
       await expect(
-        service.update(safeUser.id, { pseudo: 'renamed' }),
+        service.update('missing-id', { pseudo: 'renamed' }),
       ).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('remove', () => {
-    it('throws NotFoundException when the user does not exist', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
-
-      await expect(service.remove('missing-id')).rejects.toThrow(
-        NotFoundException,
-      );
-      expect(prisma.user.delete).not.toHaveBeenCalled();
-    });
-
-    it('deletes the user when it exists', async () => {
-      prisma.user.findUnique.mockResolvedValue(safeUser);
+    it('deletes the user', async () => {
       prisma.user.delete.mockResolvedValue(undefined);
 
       await service.remove(safeUser.id);
@@ -228,11 +205,10 @@ describe('UsersService', () => {
       });
     });
 
-    it('translates a record-not-found race into NotFoundException', async () => {
-      prisma.user.findUnique.mockResolvedValue(safeUser);
+    it('throws NotFoundException when the user no longer exists', async () => {
       prisma.user.delete.mockRejectedValue(recordNotFoundError);
 
-      await expect(service.remove(safeUser.id)).rejects.toThrow(
+      await expect(service.remove('missing-id')).rejects.toThrow(
         NotFoundException,
       );
     });
