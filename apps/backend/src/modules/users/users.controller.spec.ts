@@ -7,10 +7,11 @@ describe('UsersController', () => {
   let usersService: {
     findAll: jest.Mock;
     findOne: jest.Mock;
-    create: jest.Mock;
     update: jest.Mock;
     remove: jest.Mock;
   };
+
+  const currentUser = { sub: 'user-1', email: 'test@example.com' };
 
   const safeUser = {
     id: 'user-1',
@@ -25,7 +26,6 @@ describe('UsersController', () => {
     usersService = {
       findAll: jest.fn(),
       findOne: jest.fn(),
-      create: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
     };
@@ -51,44 +51,30 @@ describe('UsersController', () => {
     expect(result).toEqual([safeUser]);
   });
 
-  it('findOne delegates to UsersService.findOne', async () => {
+  it('findOne delegates to UsersService.findOne with the current user id', async () => {
     usersService.findOne.mockResolvedValue(safeUser);
 
-    const result = await controller.findOne(safeUser.id);
+    const result = await controller.findOne(currentUser);
 
-    expect(usersService.findOne).toHaveBeenCalledWith(safeUser.id);
+    expect(usersService.findOne).toHaveBeenCalledWith(currentUser.sub);
     expect(result).toBe(safeUser);
   });
 
-  it('create delegates to UsersService.create', async () => {
-    const dto = {
-      email: safeUser.email,
-      pseudo: safeUser.pseudo,
-      password: 'password123',
-    };
-    usersService.create.mockResolvedValue(safeUser);
-
-    const result = await controller.create(dto);
-
-    expect(usersService.create).toHaveBeenCalledWith(dto);
-    expect(result).toBe(safeUser);
-  });
-
-  it('update delegates to UsersService.update', async () => {
+  it('update delegates to UsersService.update with the current user id', async () => {
     const dto = { pseudo: 'renamed' };
     usersService.update.mockResolvedValue({ ...safeUser, ...dto });
 
-    const result = await controller.update(safeUser.id, dto);
+    const result = await controller.update(currentUser, dto);
 
-    expect(usersService.update).toHaveBeenCalledWith(safeUser.id, dto);
+    expect(usersService.update).toHaveBeenCalledWith(currentUser.sub, dto);
     expect(result).toEqual({ ...safeUser, ...dto });
   });
 
-  it('remove delegates to UsersService.remove', async () => {
+  it('remove delegates to UsersService.remove with the current user id', async () => {
     usersService.remove.mockResolvedValue(undefined);
 
-    await controller.remove(safeUser.id);
+    await controller.remove(currentUser);
 
-    expect(usersService.remove).toHaveBeenCalledWith(safeUser.id);
+    expect(usersService.remove).toHaveBeenCalledWith(currentUser.sub);
   });
 });
