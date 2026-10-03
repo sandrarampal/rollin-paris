@@ -6,7 +6,9 @@ import { LoginDto } from './dto/login.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -31,6 +33,7 @@ export class AuthController {
 
   // Pas de @Public() ici : le guard global exige un Bearer token valide.
   // @CurrentUser() récupère le payload JWT posé par le guard sur request.user.
+  @ApiBearerAuth()
   @Get('me')
   me(@CurrentUser() user: JwtPayload) {
     return this.usersService.findOne(user.sub);
