@@ -21,9 +21,13 @@ async function bootstrap() {
     .setTitle('Rollin Paris API')
     .setDescription('API documentation for the Rollin Paris backend')
     .setVersion('1.0')
+    .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  SwaggerModule.setup('api', app, document, {
+    // Garde le token saisi dans "Authorize" après un rechargement de la page.
+    swaggerOptions: { persistAuthorization: true },
+  });
 
   await app.listen(process.env.PORT ?? 3001);
 }

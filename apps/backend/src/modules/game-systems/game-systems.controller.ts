@@ -10,7 +10,10 @@ import {
 import { GameSystemsService } from './game-systems.service';
 import { CreateGameSystemDto } from './dto/create-game-system.dto';
 import { UpdateGameSystemDto } from './dto/update-game-system.dto';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
+@ApiTags('game-systems')
+@ApiBearerAuth()
 @Controller('game-systems')
 export class GameSystemsController {
   constructor(private readonly gameSystemsService: GameSystemsService) {}
