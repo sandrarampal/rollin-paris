@@ -27,6 +27,7 @@ export default function RootLayout({
     <html
       lang="fr"
       className={`${cinzel.variable} ${crimsonPro.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
