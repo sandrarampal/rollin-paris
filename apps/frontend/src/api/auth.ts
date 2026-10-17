@@ -1,5 +1,5 @@
 import { apiFetch, setAccessToken } from "./client";
-import type { AuthTokenResponse } from "./types";
+import type { AuthTokenResponse, User } from "./types";
 
 export interface LoginPayload {
   email: string;
@@ -33,4 +33,8 @@ export async function register(
   });
   setAccessToken(response.accessToken);
   return response;
+}
+
+export function me(): Promise<User> {
+  return apiFetch<User>("/auth/me");
 }

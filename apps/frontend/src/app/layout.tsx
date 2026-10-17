@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cinzel, Crimson_Pro } from "next/font/google";
+import AuthProvider from "@/context/AuthContext";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -29,7 +30,9 @@ export default function RootLayout({
       className={`${cinzel.variable} ${crimsonPro.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }
