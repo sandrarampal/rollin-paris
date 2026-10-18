@@ -1,3 +1,10 @@
+import AuthCard from "@/components/AuthCard";
+import LoginForm from "./LoginForm";
+
 export default function LoginPage() {
-  return <div>Login</div>;
+  return (
+    <AuthCard title="Connexion">
+      <LoginForm />
+    </AuthCard>
+  );
 }

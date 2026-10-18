@@ -151,7 +151,7 @@ export default function SignupForm() {
         disabled={isSubmitting}
       />
 
-      <p className="text-center text-label text-muted">
+      <p className="text-center text-lead text-foreground">
         Déjà un compte ?{" "}
         <Link href="/login" className="text-gold hover:underline">
           Se connecter
