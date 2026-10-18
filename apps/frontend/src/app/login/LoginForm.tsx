@@ -8,6 +8,7 @@ import { ApiError } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import useAuth from "@/hook/useAuth";
+import getRedirectPath from "@/utils/getRedirectPath";
 
 type TLoginValues = {
   email: string;
@@ -65,7 +66,7 @@ export default function LoginForm() {
     setIsSubmitting(true);
     try {
       await login(payload);
-      router.push("/dashboard");
+      router.push(getRedirectPath());
     } catch (error) {
       // 400 : mot de passe trop court pour le DTO, donc forcément invalide
       if (
