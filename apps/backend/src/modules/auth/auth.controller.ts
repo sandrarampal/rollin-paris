@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
@@ -6,6 +7,7 @@ import { LoginDto } from './dto/login.dto';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { JwtPayload } from './interfaces/jwt-payload.interface';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('auth')
@@ -29,6 +31,16 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
+  }
+
+  // Route protégée : le guard a déjà validé le Bearer token, on le relit
+  // depuis le header pour l'ajouter à la liste de révocation.
+  @ApiBearerAuth()
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Req() request: Request, @CurrentUser() user: JwtPayload) {
+    const token = JwtAuthGuard.extractTokenFromHeader(request) as string;
+    return this.authService.logout(token, user);
   }
 
   // Pas de @Public() ici : le guard global exige un Bearer token valide.

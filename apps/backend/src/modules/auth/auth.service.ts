@@ -1,11 +1,14 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { LoginDto } from './dto/login.dto';
 import { AuthTokenResponse } from './interfaces/auth-token-response.interface';
+import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { TokenRevocationService } from './token-revocation.service';
 
 @Injectable()
 export class AuthService {
@@ -13,6 +16,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
+    private readonly tokenRevocationService: TokenRevocationService,
   ) {}
 
   async register(createUserDto: CreateUserDto): Promise<AuthTokenResponse> {
@@ -47,7 +51,19 @@ export class AuthService {
     return { accessToken, user: safeUser };
   }
 
+  async logout(token: string, payload: JwtPayload): Promise<void> {
+    // Le token reste révoqué jusqu'à son expiration naturelle ; au-delà,
+    // verifyAsync le rejette de toute façon.
+    const expiresAt = payload.exp
+      ? new Date(payload.exp * 1000)
+      : new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    await this.tokenRevocationService.revoke(token, expiresAt);
+  }
+
   private signToken(sub: string, email: string): Promise<string> {
-    return this.jwtService.signAsync({ sub, email });
+    // jti unique : deux logins dans la même seconde donneraient sinon le même
+    // token, et révoquer l'un déconnecterait aussi l'autre session.
+    return this.jwtService.signAsync({ sub, email }, { jwtid: randomUUID() });
   }
 }

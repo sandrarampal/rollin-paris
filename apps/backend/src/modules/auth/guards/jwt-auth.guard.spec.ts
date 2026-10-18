@@ -2,11 +2,13 @@ import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { TokenRevocationService } from '../token-revocation.service';
 
 describe('JwtAuthGuard', () => {
   let guard: JwtAuthGuard;
   let jwtService: { verifyAsync: jest.Mock };
   let reflector: { getAllAndOverride: jest.Mock };
+  let tokenRevocationService: { isRevoked: jest.Mock };
 
   const createContext = (authorization?: string): ExecutionContext => {
     const request: { headers: Record<string, string>; user?: unknown } = {
@@ -25,9 +27,11 @@ describe('JwtAuthGuard', () => {
   beforeEach(() => {
     jwtService = { verifyAsync: jest.fn() };
     reflector = { getAllAndOverride: jest.fn() };
+    tokenRevocationService = { isRevoked: jest.fn().mockResolvedValue(false) };
     guard = new JwtAuthGuard(
       jwtService as unknown as JwtService,
       reflector as unknown as Reflector,
+      tokenRevocationService as unknown as TokenRevocationService,
     );
   });
 
@@ -64,6 +68,20 @@ describe('JwtAuthGuard', () => {
 
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
+    );
+  });
+
+  it('throws UnauthorizedException when the token has been revoked by a logout', async () => {
+    reflector.getAllAndOverride.mockReturnValue(false);
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1' });
+    tokenRevocationService.isRevoked.mockResolvedValue(true);
+    const context = createContext('Bearer revoked-token');
+
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(tokenRevocationService.isRevoked).toHaveBeenCalledWith(
+      'revoked-token',
     );
   });
 

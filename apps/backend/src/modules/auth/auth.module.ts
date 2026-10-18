@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { TokenRevocationService } from './token-revocation.service';
 import { UsersModule } from '../users/users.module';
 
 @Module({
@@ -23,10 +24,11 @@ import { UsersModule } from '../users/users.module';
   controllers: [AuthController],
   providers: [
     AuthService,
+    TokenRevocationService,
     JwtAuthGuard,
     // APP_GUARD applique JwtAuthGuard à toutes les routes de l'application
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
-  exports: [JwtAuthGuard, JwtModule],
+  exports: [JwtAuthGuard, JwtModule, TokenRevocationService],
 })
 export class AuthModule {}

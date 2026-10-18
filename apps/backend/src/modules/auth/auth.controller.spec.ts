@@ -5,11 +5,15 @@ import { UsersService } from '../users/users.service';
 
 describe('AuthController', () => {
   let controller: AuthController;
-  let authService: { register: jest.Mock; login: jest.Mock };
+  let authService: {
+    register: jest.Mock;
+    login: jest.Mock;
+    logout: jest.Mock;
+  };
   let usersService: { findOne: jest.Mock };
 
   beforeEach(async () => {
-    authService = { register: jest.fn(), login: jest.fn() };
+    authService = { register: jest.fn(), login: jest.fn(), logout: jest.fn() };
     usersService = { findOne: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -54,6 +58,17 @@ describe('AuthController', () => {
 
       expect(authService.login).toHaveBeenCalledWith(dto);
       expect(result).toBe(expected);
+    });
+  });
+
+  describe('logout', () => {
+    it('extracts the Bearer token and delegates to AuthService.logout', async () => {
+      const jwtPayload = { sub: 'user-1', email: 'test@example.com', exp: 1 };
+      const request = { headers: { authorization: 'Bearer my-token' } };
+
+      await controller.logout(request as never, jwtPayload);
+
+      expect(authService.logout).toHaveBeenCalledWith('my-token', jwtPayload);
     });
   });
 

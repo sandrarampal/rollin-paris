@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import { TokenRevocationService } from '../token-revocation.service';
 
 // Enregistré comme APP_GUARD global dans auth.module.ts : s'exécute donc
 // sur toutes les routes de l'app.
@@ -17,6 +18,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    private readonly tokenRevocationService: TokenRevocationService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -34,7 +36,7 @@ export class JwtAuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: JwtPayload }>();
-    const token = this.extractTokenFromHeader(request);
+    const token = JwtAuthGuard.extractTokenFromHeader(request);
 
     if (!token) {
       throw new UnauthorizedException('Missing authentication token');
@@ -48,10 +50,15 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired token');
     }
 
+    // Un token valide cryptographiquement peut avoir été invalidé par un logout.
+    if (await this.tokenRevocationService.isRevoked(token)) {
+      throw new UnauthorizedException('Token has been revoked');
+    }
+
     return true;
   }
 
-  private extractTokenFromHeader(request: Request): string | undefined {
+  static extractTokenFromHeader(request: Request): string | undefined {
     const [type, token] = request.headers.authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;
   }

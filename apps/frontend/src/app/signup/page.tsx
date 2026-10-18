@@ -1,3 +1,10 @@
+import AuthCard from "@/components/AuthCard";
+import SignupForm from "./SignupForm";
+
 export default function SignUpPage() {
-  return <div>SignUp</div>;
+  return (
+    <AuthCard title="Inscription">
+      <SignupForm />
+    </AuthCard>
+  );
 }

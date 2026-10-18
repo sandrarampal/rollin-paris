@@ -79,7 +79,7 @@ export default function Input({
       {message && (
         <p
           id={messageId}
-          className={`text-label ${error ? "text-error" : "text-muted"}`}
+          className={`text-label ${error ? "text-error" : "text-foreground"}`}
         >
           {message}
         </p>
