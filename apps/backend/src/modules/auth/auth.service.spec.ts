@@ -5,6 +5,7 @@ import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
+import { TokenRevocationService } from './token-revocation.service';
 
 jest.mock('bcryptjs', () => ({
   compare: jest.fn(),
@@ -15,6 +16,7 @@ describe('AuthService', () => {
   let prisma: { user: { findUnique: jest.Mock } };
   let usersService: { create: jest.Mock; findOne: jest.Mock };
   let jwtService: { signAsync: jest.Mock };
+  let tokenRevocationService: { revoke: jest.Mock };
 
   const safeUser = {
     id: 'user-1',
@@ -29,6 +31,7 @@ describe('AuthService', () => {
     prisma = { user: { findUnique: jest.fn() } };
     usersService = { create: jest.fn(), findOne: jest.fn() };
     jwtService = { signAsync: jest.fn().mockResolvedValue('signed-token') };
+    tokenRevocationService = { revoke: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -36,6 +39,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: TokenRevocationService, useValue: tokenRevocationService },
       ],
     }).compile();
 
@@ -112,6 +116,23 @@ describe('AuthService', () => {
         email: safeUser.email,
       });
       expect(result).toEqual({ accessToken: 'signed-token', user: safeUser });
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the token until its JWT expiration date', async () => {
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+
+      await service.logout('signed-token', {
+        sub: safeUser.id,
+        email: safeUser.email,
+        exp,
+      });
+
+      expect(tokenRevocationService.revoke).toHaveBeenCalledWith(
+        'signed-token',
+        new Date(exp * 1000),
+      );
     });
   });
 });

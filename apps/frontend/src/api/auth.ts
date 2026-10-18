@@ -1,4 +1,4 @@
-import { apiFetch, setAccessToken } from "./client";
+import { apiFetch, clearAccessToken, setAccessToken } from "./client";
 import type { AuthTokenResponse, User } from "./types";
 
 export interface LoginPayload {
@@ -37,4 +37,14 @@ export async function register(
 
 export function me(): Promise<User> {
   return apiFetch<User>("/auth/me");
+}
+
+// Révoque le token côté serveur, puis le supprime du navigateur même si
+// l'appel échoue (réseau coupé, token déjà expiré…).
+export async function logout(): Promise<void> {
+  try {
+    await apiFetch<void>("/auth/logout", { method: "POST" });
+  } finally {
+    clearAccessToken();
+  }
 }

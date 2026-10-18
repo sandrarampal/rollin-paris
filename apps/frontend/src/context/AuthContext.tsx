@@ -22,7 +22,7 @@ type TAuthContext = {
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
 
@@ -36,9 +36,21 @@ export default function AuthProvider({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const logout = useCallback(() => {
+  // Nettoie la session locale sans appeler l'API (token déjà invalide)
+  const clearSession = useCallback(() => {
     clearAccessToken();
     setUser(null);
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // L'échec de la révocation serveur ne doit pas empêcher la
+      // déconnexion côté client : le token est supprimé dans tous les cas.
+    } finally {
+      setUser(null);
+    }
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -51,12 +63,12 @@ export default function AuthProvider({
       setUser(await authApi.me());
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        logout();
+        clearSession();
       } else {
         throw error;
       }
     }
-  }, [logout]);
+  }, [clearSession]);
 
   // Restaure la session à partir du token stocké au chargement de l'app
   useEffect(() => {

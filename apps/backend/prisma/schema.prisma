@@ -290,3 +290,14 @@ model SessionParticipant {
   @@unique([sessionId, userId])
   @@map("session_participants")
 }
+
+// Tokens JWT invalidés par un logout. On stocke le hash SHA-256 du token
+// (jamais le token brut) jusqu'à son expiration naturelle.
+model RevokedToken {
+  tokenHash String   @id
+  expiresAt DateTime
+  revokedAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
+}
