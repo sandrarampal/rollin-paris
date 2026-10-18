@@ -8,7 +8,7 @@ import { ApiError } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import useAuth from "@/hook/useAuth";
-import getRedirectPath from "@/utils/getRedirectPath";
+import withRedirectParam from "@/utils/withRedirectParam";
 
 type TLoginValues = {
   email: string;
@@ -42,7 +42,6 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { login } = useAuth();
-  const router = useRouter();
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
@@ -66,7 +65,6 @@ export default function LoginForm() {
     setIsSubmitting(true);
     try {
       await login(payload);
-      router.push(getRedirectPath());
     } catch (error) {
       // 400 : mot de passe trop court pour le DTO, donc forcément invalide
       if (
@@ -122,7 +120,10 @@ export default function LoginForm() {
 
       <p className="text-center text-lead text-foreground">
         Pas encore de compte ?{" "}
-        <Link href="/signup" className="text-gold hover:underline">
+        <Link
+          href={withRedirectParam("/signup")}
+          className="text-gold hover:underline"
+        >
           Créer un compte
         </Link>
       </p>

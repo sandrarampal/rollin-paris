@@ -1,8 +1,12 @@
-// Page demandée avant la redirection vers /login (cf. AuthGuard). On
-// n'accepte qu'un chemin interne pour éviter une redirection vers un autre site.
 export default function getRedirectPath(): string {
   const redirect = new URLSearchParams(window.location.search).get("redirect");
-  return redirect?.startsWith("/") && !redirect.startsWith("//")
-    ? redirect
-    : "/dashboard";
+  if (!redirect) return "/dashboard";
+
+  try {
+    const url = new URL(redirect, window.location.origin);
+    if (url.origin !== window.location.origin) return "/dashboard";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/dashboard";
+  }
 }

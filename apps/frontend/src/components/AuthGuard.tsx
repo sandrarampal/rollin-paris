@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import useAuth from "@/hook/useAuth";
 import getRedirectPath from "@/utils/getRedirectPath";
 
@@ -20,12 +20,27 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const isPublic = PUBLIC_ROUTES.includes(pathname);
   const isGuestOnly = GUEST_ONLY_ROUTES.includes(pathname);
 
+  // Permet de distinguer un visiteur jamais connecté d'un utilisateur qui
+  // vient de se déconnecter
+  const wasAuthenticated = useRef(false);
+
   useEffect(() => {
     if (isLoading) return;
 
+    const justLoggedOut = wasAuthenticated.current && !isAuthenticated;
+    wasAuthenticated.current = isAuthenticated;
+
     if (!isPublic && !isAuthenticated) {
-      // On mémorise la page demandée pour y revenir après la connexion
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
+      if (justLoggedOut) {
+        // Déconnexion volontaire : pas de retour vers la page quittée
+        router.replace("/login");
+        return;
+      }
+      // On mémorise la page demandée pour y revenir après la connexion, avec
+      // ses paramètres et son ancre (ex. code d'invitation)
+      const { search, hash } = window.location;
+      const requested = pathname + search + hash;
+      router.replace(`/login?redirect=${encodeURIComponent(requested)}`);
     } else if (isGuestOnly && isAuthenticated) {
       // Même destination que LoginForm après connexion, pour ne pas
       // écraser le paramètre redirect

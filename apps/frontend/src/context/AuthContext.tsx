@@ -70,18 +70,36 @@ export default function AuthProvider({
     }
   }, [clearSession]);
 
-  // Restaure la session à partir du token stocké au chargement de l'app
+  // Restaure la session à partir du token stocké au chargement de l'app.
+  // Une erreur autre que 401 (réseau, 5xx) ne dit rien de la validité du
+  // token : on garde l'état « chargement » et on réessaie, plutôt que de
+  // traiter l'utilisateur comme déconnecté.
   useEffect(() => {
-    const restore = getAccessToken()
-      ? authApi.me().then(setUser, (error) => {
-          if (error instanceof ApiError && error.status === 401) {
-            clearAccessToken();
-          }
-        })
-      : Promise.resolve();
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
 
-    restore.finally(() => setIsLoading(false));
-  }, []);
+    const restore = () => {
+      refreshUser().then(
+        () => {
+          if (!cancelled) setIsLoading(false);
+        },
+        () => {
+          if (cancelled) return;
+          const delay = Math.min(1000 * 2 ** attempt, 30_000);
+          attempt += 1;
+          retryTimer = setTimeout(restore, delay);
+        },
+      );
+    };
+
+    restore();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
+    };
+  }, [refreshUser]);
 
   const login = useCallback(async (payload: LoginPayload) => {
     const response = await authApi.login(payload);

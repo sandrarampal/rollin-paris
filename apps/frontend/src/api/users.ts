@@ -11,7 +11,7 @@ export function getUsers(): Promise<User[]> {
   return apiFetch<User[]>("/users");
 }
 
-export function getUser(id: string): Promise<User> {
+export function getUser(): Promise<User> {
   return apiFetch<User>(`/users/me`);
 }
 

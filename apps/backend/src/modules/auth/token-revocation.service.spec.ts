@@ -36,7 +36,7 @@ describe('TokenRevocationService', () => {
   });
 
   describe('revoke', () => {
-    it('stores the token hash (not the raw token) and purges expired entries', async () => {
+    it('stores the token hash (not the raw token) without purging in the request path', async () => {
       const expiresAt = new Date(Date.now() + 60_000);
 
       await service.revoke(token, expiresAt);
@@ -46,7 +46,7 @@ describe('TokenRevocationService', () => {
         update: {},
         create: { tokenHash, expiresAt },
       });
-      expect(prisma.revokedToken.deleteMany).toHaveBeenCalledTimes(1);
+      expect(prisma.revokedToken.deleteMany).not.toHaveBeenCalled();
     });
   });
 

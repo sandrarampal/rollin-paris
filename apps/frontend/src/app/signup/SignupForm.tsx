@@ -2,12 +2,12 @@
 
 import { Lock, Mail, User } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import useAuth from "@/hook/useAuth";
+import withRedirectParam from "@/utils/withRedirectParam";
 
 type TSignupValues = {
   pseudo: string;
@@ -51,7 +51,6 @@ export default function SignupForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { register } = useAuth();
-  const router = useRouter();
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
@@ -75,8 +74,9 @@ export default function SignupForm() {
 
     setIsSubmitting(true);
     try {
+      // La redirection est faite par AuthGuard, vers la page demandée avant
+      // la connexion (paramètre redirect) ou /dashboard
       await register(payload);
-      router.push("/dashboard");
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         setErrors({
@@ -153,7 +153,10 @@ export default function SignupForm() {
 
       <p className="text-center text-lead text-foreground">
         Déjà un compte ?{" "}
-        <Link href="/login" className="text-gold hover:underline">
+        <Link
+          href={withRedirectParam("/login")}
+          className="text-gold hover:underline"
+        >
           Se connecter
         </Link>
       </p>

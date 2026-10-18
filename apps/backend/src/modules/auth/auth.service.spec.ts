@@ -66,10 +66,10 @@ describe('AuthService', () => {
       const result = await service.register(dto);
 
       expect(usersService.create).toHaveBeenCalledWith(dto);
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
-        sub: safeUser.id,
-        email: safeUser.email,
-      });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        { sub: safeUser.id, email: safeUser.email },
+        { jwtid: expect.any(String) as string },
+      );
       expect(result).toEqual({ accessToken: 'signed-token', user: safeUser });
     });
   });
@@ -111,10 +111,10 @@ describe('AuthService', () => {
 
       expect(bcrypt.compare).toHaveBeenCalledWith(loginDto.password, 'hashed');
       expect(usersService.findOne).toHaveBeenCalledWith(safeUser.id);
-      expect(jwtService.signAsync).toHaveBeenCalledWith({
-        sub: safeUser.id,
-        email: safeUser.email,
-      });
+      expect(jwtService.signAsync).toHaveBeenCalledWith(
+        { sub: safeUser.id, email: safeUser.email },
+        { jwtid: expect.any(String) as string },
+      );
       expect(result).toEqual({ accessToken: 'signed-token', user: safeUser });
     });
   });

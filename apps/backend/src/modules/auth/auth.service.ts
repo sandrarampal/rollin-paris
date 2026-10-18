@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UsersService } from '../users/users.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
@@ -61,6 +62,8 @@ export class AuthService {
   }
 
   private signToken(sub: string, email: string): Promise<string> {
-    return this.jwtService.signAsync({ sub, email });
+    // jti unique : deux logins dans la même seconde donneraient sinon le même
+    // token, et révoquer l'un déconnecterait aussi l'autre session.
+    return this.jwtService.signAsync({ sub, email }, { jwtid: randomUUID() });
   }
 }
