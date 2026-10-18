@@ -1,7 +1,7 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useState } from "react";
-import Button from "@/components/Button";
 import useAuth from "@/hook/useAuth";
 
 export default function LogoutButton() {
@@ -15,12 +15,15 @@ export default function LogoutButton() {
   };
 
   return (
-    <Button
-      content={isLoggingOut ? "Déconnexion…" : "Se déconnecter"}
-      variant="dark"
+    <button
       type="button"
       onClick={handleLogout}
       disabled={isLoggingOut}
-    />
+      aria-label={isLoggingOut ? "Déconnexion…" : "Se déconnecter"}
+      title="Se déconnecter"
+      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <LogOut className="size-4" aria-hidden />
+    </button>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cinzel, Crimson_Pro } from "next/font/google";
+import AppShell from "@/components/AppShell";
 import AuthGuard from "@/components/AuthGuard";
 import AuthProvider from "@/context/AuthContext";
 import "./globals.css";
@@ -33,7 +34,9 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <AuthProvider>
-          <AuthGuard>{children}</AuthGuard>
+          <AppShell>
+            <AuthGuard>{children}</AuthGuard>
+          </AppShell>
         </AuthProvider>
       </body>
     </html>
