@@ -7,8 +7,9 @@ import getRedirectPath from "@/utils/getRedirectPath";
 
 // Seules routes accessibles sans être connecté
 const PUBLIC_ROUTES = ["/", "/login", "/signup"];
-// Routes réservées aux visiteurs non connectés
-const GUEST_ONLY_ROUTES = ["/login", "/signup"];
+// Routes réservées aux visiteurs non connectés (un utilisateur connecté qui
+// arrive sur l'accueil est envoyé vers son dashboard)
+const GUEST_ONLY_ROUTES = ["/", "/login", "/signup"];
 
 // Le token est dans le localStorage, invisible côté serveur : la protection
 // des pages se fait donc côté client, une fois la session restaurée.
