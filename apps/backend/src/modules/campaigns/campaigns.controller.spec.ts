@@ -53,9 +53,10 @@ describe('CampaignsController', () => {
   it('findAll delegates to CampaignsService.findAll', async () => {
     campaignsService.findAll.mockResolvedValue([campaign]);
 
-    const result = await controller.findAll();
+    const query = { name: 'lost', gameSystemId: 'gs-1' };
+    const result = await controller.findAll(query);
 
-    expect(campaignsService.findAll).toHaveBeenCalled();
+    expect(campaignsService.findAll).toHaveBeenCalledWith(query);
     expect(result).toEqual([campaign]);
   });
 
