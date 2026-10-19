@@ -8,10 +8,12 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CampaignsService } from './campaigns.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
+import { FindCampaignsQueryDto } from './dto/find-campaigns-query.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 
@@ -22,8 +24,8 @@ export class CampaignsController {
   constructor(private readonly campaignsService: CampaignsService) {}
 
   @Get()
-  findAll() {
-    return this.campaignsService.findAll();
+  findAll(@Query() query: FindCampaignsQueryDto) {
+    return this.campaignsService.findAll(query);
   }
 
   @Get(':id')

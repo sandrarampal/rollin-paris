@@ -3,17 +3,41 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import { ExperienceLevel, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Campaign } from './campaign.interface';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
+import { FindCampaignsQueryDto } from './dto/find-campaigns-query.dto';
 
 @Injectable()
 export class CampaignsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(): Promise<Campaign[]> {
+  async findAll(query: FindCampaignsQueryDto = {}): Promise<Campaign[]> {
+    const { name, gameSystemId, gameSystemName, experienceLevel } = query;
+    const where: Prisma.CampaignWhereInput = {};
+
+    if (name?.trim()) {
+      where.name = { contains: name.trim(), mode: 'insensitive' };
+    }
+    if (gameSystemId) {
+      where.gameSystemId = gameSystemId;
+    }
+    if (gameSystemName?.trim()) {
+      where.gameSystem = {
+        name: { contains: gameSystemName.trim(), mode: 'insensitive' },
+      };
+    }
+    if (experienceLevel) {
+      // Une campagne "tous niveaux" convient à n'importe quel niveau recherché.
+      where.experienceLevel = {
+        in: [...new Set([experienceLevel, ExperienceLevel.ALL_LEVELS])],
+      };
+    }
+
     return this.prisma.campaign.findMany({
+      where,
       include: {
         gameSystem: { select: { name: true } },
         gameMaster: { select: { pseudo: true } },

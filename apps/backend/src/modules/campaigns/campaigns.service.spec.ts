@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { CampaignStatus } from '@prisma/client';
+import { CampaignStatus, ExperienceLevel } from '@prisma/client';
 import { CampaignsService } from './campaigns.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -72,12 +72,61 @@ describe('CampaignsService', () => {
       const result = await service.findAll();
 
       expect(prisma.campaign.findMany).toHaveBeenCalledWith({
+        where: {},
         include: {
           gameSystem: { select: { name: true } },
           gameMaster: { select: { pseudo: true } },
         },
       });
       expect(result).toEqual([campaign]);
+    });
+
+    it('filters by name (case-insensitive), game system and experience level', async () => {
+      prisma.campaign.findMany.mockResolvedValue([campaign]);
+
+      await service.findAll({
+        name: '  strahd ',
+        gameSystemId: 'gs-1',
+        experienceLevel: ExperienceLevel.BEGINNER,
+      });
+
+      expect(prisma.campaign.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            name: { contains: 'strahd', mode: 'insensitive' },
+            gameSystemId: 'gs-1',
+            experienceLevel: {
+              in: [ExperienceLevel.BEGINNER, ExperienceLevel.ALL_LEVELS],
+            },
+          },
+        }),
+      );
+    });
+
+    it('filters by game system name (case-insensitive)', async () => {
+      prisma.campaign.findMany.mockResolvedValue([campaign]);
+
+      await service.findAll({ gameSystemName: ' Donjons ' });
+
+      expect(prisma.campaign.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            gameSystem: {
+              name: { contains: 'Donjons', mode: 'insensitive' },
+            },
+          },
+        }),
+      );
+    });
+
+    it('ignores an empty name search', async () => {
+      prisma.campaign.findMany.mockResolvedValue([]);
+
+      await service.findAll({ name: '   ', gameSystemName: ' ' });
+
+      expect(prisma.campaign.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: {} }),
+      );
     });
   });
 
