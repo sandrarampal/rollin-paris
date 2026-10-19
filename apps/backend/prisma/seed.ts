@@ -110,6 +110,202 @@ const campaigns = [
   },
 ];
 
+// Fixed ids keep the seed idempotent (no unique field besides the id).
+const locations = [
+  {
+    id: '00000000-0000-4000-8001-000000000001',
+    name: 'La Taverne du Dé Pipé',
+    address: '14 rue Oberkampf',
+    city: 'Paris',
+    postalCode: '75011',
+    description:
+      'Bar à jeux chaleureux avec une arrière-salle réservée aux parties de jeu de rôle.',
+    capacity: 6,
+  },
+  {
+    id: '00000000-0000-4000-8001-000000000002',
+    name: 'Le Grimoire',
+    address: '3 rue de la Montagne Sainte-Geneviève',
+    city: 'Paris',
+    postalCode: '75005',
+    description:
+      'Boutique de jeux avec deux tables de jeu à l’étage, ambiance feutrée.',
+    capacity: 8,
+  },
+  {
+    id: '00000000-0000-4000-8001-000000000003',
+    name: 'L’Antre du Dragon',
+    address: '27 avenue Jean Jaurès',
+    city: 'Paris',
+    postalCode: '75019',
+    description: 'Grande salle associative, idéale pour les tables nombreuses.',
+    capacity: 12,
+  },
+  {
+    id: '00000000-0000-4000-8001-000000000004',
+    name: 'Café Cthulhu',
+    address: '8 rue des Martyrs',
+    city: 'Paris',
+    postalCode: '75009',
+    description: null,
+    capacity: 4,
+  },
+];
+
+// dayOffset is relative to the seed date so the slots are always upcoming.
+const availabilities = [
+  { location: 0, dayOffset: 2, startTime: '19:00', endTime: '23:00' },
+  { location: 0, dayOffset: 5, startTime: '14:00', endTime: '18:00' },
+  { location: 0, dayOffset: 5, startTime: '19:00', endTime: '23:30' },
+  { location: 1, dayOffset: 3, startTime: '18:30', endTime: '22:30' },
+  { location: 1, dayOffset: 10, startTime: '14:00', endTime: '19:00' },
+  { location: 2, dayOffset: 6, startTime: '10:00', endTime: '18:00' },
+  { location: 2, dayOffset: 13, startTime: '10:00', endTime: '18:00' },
+  { location: 3, dayOffset: 4, startTime: '19:00', endTime: '22:00' },
+].map((availability, index) => ({
+  ...availability,
+  id: `00000000-0000-4000-8002-${String(index + 1).padStart(12, '0')}`,
+}));
+
+// Each player belongs to the campaign; stats follow the campaign's game system.
+const characters = [
+  {
+    id: '00000000-0000-4000-8003-000000000001',
+    name: 'Onyx Brasswick',
+    class: 'Magicien',
+    race: 'Gnome',
+    level: 3,
+    bio: 'Onyx a quitté son atelier pour rejoindre une école de magie et rêve de percer les secrets des runes naines.',
+    stats: {
+      force: 8,
+      dextérité: 14,
+      constitution: 12,
+      intelligence: 17,
+      sagesse: 10,
+      charisme: 11,
+    },
+    campaign: '00000000-0000-4000-8000-000000000001',
+    player: 'bruno@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000002',
+    name: 'Thorgar Poing-de-Fer',
+    class: 'Guerrier',
+    race: 'Nain',
+    level: 3,
+    bio: 'Ancien garde de caravane, il cherche la mine où son grand-père a disparu.',
+    stats: {
+      force: 17,
+      dextérité: 10,
+      constitution: 16,
+      intelligence: 9,
+      sagesse: 12,
+      charisme: 8,
+    },
+    campaign: '00000000-0000-4000-8000-000000000001',
+    player: 'damien@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000003',
+    name: 'Lyra Feuillevent',
+    class: 'Rôdeuse',
+    race: 'Elfe',
+    level: 2,
+    bio: null,
+    stats: {
+      force: 10,
+      dextérité: 17,
+      constitution: 12,
+      intelligence: 11,
+      sagesse: 15,
+      charisme: 10,
+    },
+    campaign: '00000000-0000-4000-8000-000000000001',
+    player: 'emma@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000004',
+    name: 'Margaret Ellsworth',
+    class: 'Archéologue',
+    race: null,
+    level: null,
+    bio: 'Professeure à l’université de Miskatonic, elle enquête sur la disparition de l’expédition Carlyle.',
+    stats: {
+      for: 45,
+      con: 50,
+      tai: 55,
+      dex: 60,
+      app: 65,
+      int: 80,
+      pou: 70,
+      édu: 85,
+      santéMentale: 70,
+    },
+    campaign: '00000000-0000-4000-8000-000000000002',
+    player: 'chloe@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000005',
+    name: 'Jack « Lucky » Moran',
+    class: 'Détective privé',
+    race: null,
+    level: null,
+    bio: null,
+    stats: {
+      for: 60,
+      con: 65,
+      tai: 70,
+      dex: 55,
+      app: 50,
+      int: 65,
+      pou: 45,
+      édu: 60,
+      santéMentale: 45,
+    },
+    campaign: '00000000-0000-4000-8000-000000000002',
+    player: 'damien@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000006',
+    name: 'Séraphine de Valois',
+    class: 'Toréador',
+    race: 'Vampire',
+    level: null,
+    bio: 'Artiste étreinte en 1889, elle règne sur les salons du Marais.',
+    stats: {
+      force: 2,
+      dextérité: 3,
+      vigueur: 2,
+      charisme: 4,
+      manipulation: 3,
+      sangFroid: 3,
+      intelligence: 2,
+      astuce: 3,
+      résolution: 2,
+    },
+    campaign: '00000000-0000-4000-8000-000000000003',
+    player: 'emma@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8003-000000000007',
+    name: 'Valeros',
+    class: 'Guerrier',
+    race: 'Humain',
+    level: 10,
+    bio: null,
+    stats: {
+      force: 4,
+      dextérité: 2,
+      constitution: 3,
+      intelligence: 0,
+      sagesse: 1,
+      charisme: 1,
+    },
+    campaign: '00000000-0000-4000-8000-000000000004',
+    player: 'alice@rollin.paris',
+  },
+];
+
 async function main() {
   const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, SALT_ROUNDS);
 
@@ -164,8 +360,50 @@ async function main() {
     membershipCount += members.length;
   }
 
+  for (const location of locations) {
+    await prisma.location.upsert({
+      where: { id: location.id },
+      update: location,
+      create: location,
+    });
+  }
+
+  const today = new Date();
+  for (const { location, dayOffset, ...availability } of availabilities) {
+    const data = {
+      ...availability,
+      // @db.Date column: keep only the day, at UTC midnight.
+      date: new Date(
+        Date.UTC(
+          today.getUTCFullYear(),
+          today.getUTCMonth(),
+          today.getUTCDate() + dayOffset,
+        ),
+      ),
+      locationId: locations[location].id,
+    };
+    await prisma.locationAvailability.upsert({
+      where: { id: availability.id },
+      update: data,
+      create: data,
+    });
+  }
+
+  for (const { campaign, player, ...character } of characters) {
+    const data = {
+      ...character,
+      campaignId: campaign,
+      playerId: userIds.get(player)!,
+    };
+    await prisma.character.upsert({
+      where: { id: character.id },
+      update: data,
+      create: data,
+    });
+  }
+
   console.log(
-    `Seed terminé : ${users.length} users, ${gameSystems.length} game systems, ${campaigns.length} campaigns, ${membershipCount} memberships (mot de passe : ${DEFAULT_PASSWORD})`,
+    `Seed terminé : ${users.length} users, ${gameSystems.length} game systems, ${campaigns.length} campaigns, ${membershipCount} memberships, ${locations.length} locations, ${availabilities.length} availabilities, ${characters.length} characters (mot de passe : ${DEFAULT_PASSWORD})`,
   );
 }
 
