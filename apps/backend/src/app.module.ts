@@ -9,6 +9,7 @@ import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GameSystemsModule } from './modules/game-systems/game-systems.module';
 import { CharactersModule } from './characters/characters.module';
+import { CampaignQuestionsModule } from './modules/campaign-questions/campaign-questions.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { CharactersModule } from './characters/characters.module';
     LocationsModule,
     CampaignsModule,
     CharactersModule,
+    CampaignQuestionsModule,
     GameSystemsModule,
   ],
   controllers: [AppController],
