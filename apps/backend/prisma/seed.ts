@@ -306,6 +306,49 @@ const characters = [
   },
 ];
 
+// Public questions on open campaigns, asked by anyone except the GM.
+const campaignQuestions = [
+  {
+    id: '00000000-0000-4000-8004-000000000001',
+    question:
+      'Je n’ai jamais joué à D&D, est-ce que je peux quand même rejoindre ?',
+    answer:
+      'Bien sûr, la campagne est pensée pour débuter : on crée les personnages ensemble à la première séance.',
+    campaign: '00000000-0000-4000-8000-000000000001',
+    author: 'chloe@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8004-000000000002',
+    question: 'Faut-il apporter ses propres dés ?',
+    answer: 'Non, des dés sont prêtés sur place.',
+    campaign: '00000000-0000-4000-8000-000000000001',
+    author: 'emma@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8004-000000000003',
+    question: 'À quelle fréquence ont lieu les séances ?',
+    answer: null,
+    campaign: '00000000-0000-4000-8000-000000000001',
+    author: 'damien@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8004-000000000004',
+    question:
+      'La campagne contient-elle des thèmes sensibles (horreur graphique, folie) ?',
+    answer:
+      'Oui, c’est de l’horreur lovecraftienne. On fait une séance zéro pour fixer les limites de chacun.',
+    campaign: '00000000-0000-4000-8000-000000000002',
+    author: 'emma@rollin.paris',
+  },
+  {
+    id: '00000000-0000-4000-8004-000000000005',
+    question: 'Peut-on rejoindre en cours de route ?',
+    answer: null,
+    campaign: '00000000-0000-4000-8000-000000000002',
+    author: 'alice@rollin.paris',
+  },
+];
+
 async function main() {
   const passwordHash = await bcrypt.hash(DEFAULT_PASSWORD, SALT_ROUNDS);
 
@@ -402,8 +445,22 @@ async function main() {
     });
   }
 
+  for (const { campaign, author, ...question } of campaignQuestions) {
+    const data = {
+      ...question,
+      answeredAt: question.answer ? new Date() : null,
+      campaignId: campaign,
+      authorId: userIds.get(author)!,
+    };
+    await prisma.campaignQuestion.upsert({
+      where: { id: question.id },
+      update: data,
+      create: data,
+    });
+  }
+
   console.log(
-    `Seed terminé : ${users.length} users, ${gameSystems.length} game systems, ${campaigns.length} campaigns, ${membershipCount} memberships, ${locations.length} locations, ${availabilities.length} availabilities, ${characters.length} characters (mot de passe : ${DEFAULT_PASSWORD})`,
+    `Seed terminé : ${users.length} users, ${gameSystems.length} game systems, ${campaigns.length} campaigns, ${membershipCount} memberships, ${locations.length} locations, ${availabilities.length} availabilities, ${characters.length} characters, ${campaignQuestions.length} campaign questions (mot de passe : ${DEFAULT_PASSWORD})`,
   );
 }
 

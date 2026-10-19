@@ -22,6 +22,7 @@ model User {
   campaignMemberships  CampaignMembership[]
   campaignApplications CampaignApplication[]
   characters           Character[]
+  campaignQuestions    CampaignQuestion[]
 
   @@map("users")
 }
@@ -128,18 +129,21 @@ model Campaign {
   @@map("campaigns")
 }
 
-// Custom question asked by the GM to anyone applying to join the campaign
-// (shown as "Questions organisateur" on the campaign page).
 model CampaignQuestion {
-  id       String @id @default(uuid())
-  question String
-  order    Int    @default(0)
+  id         String    @id @default(uuid())
+  question   String
+  answer     String?
+  answeredAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   campaignId String
 
-  answers CampaignApplicationAnswer[]
+  author   User   @relation(fields: [authorId], references: [id])
+  authorId String
 
+  @@index([campaignId])
   @@map("campaign_questions")
 }
 
@@ -149,8 +153,6 @@ enum ApplicationStatus {
   REJECTED
 }
 
-// A player's application to join an open campaign, with their answers to
-// the GM's questions (the "Rejoindre la campagne" flow).
 model CampaignApplication {
   id        String            @id @default(uuid())
   message   String?
@@ -163,24 +165,8 @@ model CampaignApplication {
   applicant   User   @relation(fields: [applicantId], references: [id])
   applicantId String
 
-  answers CampaignApplicationAnswer[]
-
   @@unique([campaignId, applicantId])
   @@map("campaign_applications")
-}
-
-model CampaignApplicationAnswer {
-  id     String @id @default(uuid())
-  answer String
-
-  application   CampaignApplication @relation(fields: [applicationId], references: [id])
-  applicationId String
-
-  question   CampaignQuestion @relation(fields: [questionId], references: [id])
-  questionId String
-
-  @@unique([applicationId, questionId])
-  @@map("campaign_application_answers")
 }
 
 enum CampaignRole {
