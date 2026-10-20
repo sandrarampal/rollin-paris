@@ -49,14 +49,20 @@ export class CampaignsService {
     });
   }
 
-  findOne(id: string): Promise<Campaign | null> {
-    return this.prisma.campaign.findUnique({
+  async findOne(id: string): Promise<Campaign> {
+    const campaign = await this.prisma.campaign.findUnique({
       where: { id },
       include: {
         gameSystem: { select: { name: true } },
         gameMaster: { select: { pseudo: true } },
       },
     });
+
+    if (!campaign) {
+      throw new NotFoundException(`Campaign with id ${id} not found`);
+    }
+
+    return campaign;
   }
 
   async create(createCampaignDto: CreateCampaignDto, gameMasterId: string) {

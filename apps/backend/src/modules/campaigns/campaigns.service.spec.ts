@@ -156,12 +156,12 @@ describe('CampaignsService', () => {
       expect(result).toEqual(campaign);
     });
 
-    it('returns null when no campaign matches', async () => {
+    it('throws NotFoundException when no campaign matches', async () => {
       prisma.campaign.findUnique.mockResolvedValue(null);
 
-      const result = await service.findOne('missing-id');
-
-      expect(result).toBeNull();
+      await expect(service.findOne('missing-id')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 
