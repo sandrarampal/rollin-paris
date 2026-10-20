@@ -6,6 +6,7 @@ import type { FindCampaignsQuery } from "@/api/campaign";
 import CampaignCard from "@/components/CampaignCard";
 import CampaignFilters from "@/components/CampaignFilters";
 import useCampaigns from "@/hook/useCampaigns";
+import { EXPERIENCE_LEVEL_LABELS } from "@/utils/campaignLabels";
 
 // Nom des paramètres d'URL ; `q` est partagé avec la SearchBar du header
 const PARAMS = {
@@ -13,6 +14,21 @@ const PARAMS = {
   gameSystemId: "gameSystemId",
   experienceLevel: "experienceLevel",
 } as const;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseGameSystemId(value: string | null) {
+  return value && UUID_REGEX.test(value) ? value : undefined;
+}
+
+function parseExperienceLevel(
+  value: string | null,
+): FindCampaignsQuery["experienceLevel"] {
+  return value && value in EXPERIENCE_LEVEL_LABELS
+    ? (value as FindCampaignsQuery["experienceLevel"])
+    : undefined;
+}
 
 export default function CampaignOpenedList() {
   const router = useRouter();
@@ -23,11 +39,10 @@ export default function CampaignOpenedList() {
   const filters = useMemo<FindCampaignsQuery>(
     () => ({
       name: searchParams.get(PARAMS.name) ?? undefined,
-      gameSystemId: searchParams.get(PARAMS.gameSystemId) ?? undefined,
-      experienceLevel:
-        (searchParams.get(
-          PARAMS.experienceLevel,
-        ) as FindCampaignsQuery["experienceLevel"]) ?? undefined,
+      gameSystemId: parseGameSystemId(searchParams.get(PARAMS.gameSystemId)),
+      experienceLevel: parseExperienceLevel(
+        searchParams.get(PARAMS.experienceLevel),
+      ),
     }),
     [searchParams],
   );
@@ -47,12 +62,14 @@ export default function CampaignOpenedList() {
     [router, pathname],
   );
 
-  const { campaigns, isLoading, error } = useCampaigns(filters);
-
-  // Le back ne filtre pas encore par statut : on ne garde que les campagnes ouvertes
-  const openedCampaigns = campaigns.filter(
-    (campaign) => campaign.status === "OPEN",
-  );
+  const {
+    campaigns: openedCampaigns,
+    isLoading,
+    error,
+  } = useCampaigns({
+    ...filters,
+    status: "OPEN",
+  });
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">

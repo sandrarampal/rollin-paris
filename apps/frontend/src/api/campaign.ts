@@ -28,6 +28,7 @@ export interface FindCampaignsQuery {
   gameSystemId?: string;
   gameSystemName?: string;
   experienceLevel?: Campaign["experienceLevel"];
+  status?: Campaign["status"];
 }
 
 export function getCampaigns(

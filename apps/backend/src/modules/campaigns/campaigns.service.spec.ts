@@ -119,6 +119,16 @@ describe('CampaignsService', () => {
       );
     });
 
+    it('filters by status', async () => {
+      prisma.campaign.findMany.mockResolvedValue([campaign]);
+
+      await service.findAll({ status: CampaignStatus.OPEN });
+
+      expect(prisma.campaign.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: CampaignStatus.OPEN } }),
+      );
+    });
+
     it('ignores an empty name search', async () => {
       prisma.campaign.findMany.mockResolvedValue([]);
 

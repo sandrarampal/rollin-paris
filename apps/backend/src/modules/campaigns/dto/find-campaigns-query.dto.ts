@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ExperienceLevel } from '@prisma/client';
+import { CampaignStatus, ExperienceLevel } from '@prisma/client';
 import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class FindCampaignsQueryDto {
@@ -36,4 +36,12 @@ export class FindCampaignsQueryDto {
   @IsEnum(ExperienceLevel)
   @IsOptional()
   experienceLevel?: ExperienceLevel;
+
+  @ApiPropertyOptional({
+    enum: CampaignStatus,
+    example: CampaignStatus.OPEN,
+  })
+  @IsEnum(CampaignStatus)
+  @IsOptional()
+  status?: CampaignStatus;
 }

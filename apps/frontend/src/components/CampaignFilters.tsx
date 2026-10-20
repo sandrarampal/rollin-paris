@@ -27,18 +27,14 @@ type TCampaignFilters = {
 };
 
 export default function CampaignFilters({ value, onChange }: TCampaignFilters) {
-  const { gameSystems } = useGameSystems();
+  const { gameSystems, isLoading, error } = useGameSystems();
 
-  // La saisie du nom est locale puis transmise après une pause, pour ne pas
-  // lancer une requête à chaque touche
   const [name, setName] = useState(value.name ?? "");
   const [prevValueName, setPrevValueName] = useState(value.name);
 
-  // Resynchronise la saisie si le nom change depuis l'extérieur
-  // (recherche du header, bouton Réinitialiser)
   if (value.name !== prevValueName) {
     setPrevValueName(value.name);
-    setName(value.name ?? "");
+    if ((value.name ?? "") !== name.trim()) setName(value.name ?? "");
   }
 
   useEffect(() => {
@@ -51,6 +47,20 @@ export default function CampaignFilters({ value, onChange }: TCampaignFilters) {
     );
     return () => clearTimeout(timer);
   }, [name, value, onChange]);
+
+  // Tant que la liste n'est pas chargée (ou en cas d'erreur), le système
+  // présent dans l'URL n'a pas d'option : on en affiche une pour que le select
+  // reflète le filtre réellement appliqué
+  const isSelectedSystemMissing =
+    Boolean(value.gameSystemId) &&
+    !gameSystems.some((gameSystem) => gameSystem.id === value.gameSystemId);
+
+  const handleReset = () => {
+    // Vide aussi la saisie locale : sinon un nom en attente du debounce
+    // serait réappliqué juste après la réinitialisation
+    setName("");
+    onChange({});
+  };
 
   const hasFilters = Boolean(
     value.name || value.gameSystemId || value.experienceLevel,
@@ -75,6 +85,10 @@ export default function CampaignFilters({ value, onChange }: TCampaignFilters) {
       <Select
         label="Système de jeu"
         value={value.gameSystemId ?? ""}
+        disabled={isLoading}
+        error={
+          error ? "Impossible de charger les systèmes de jeu" : undefined
+        }
         onChange={(event) =>
           onChange({
             ...value,
@@ -83,6 +97,11 @@ export default function CampaignFilters({ value, onChange }: TCampaignFilters) {
         }
       >
         <option value="">Tous les systèmes</option>
+        {isSelectedSystemMissing && (
+          <option value={value.gameSystemId}>
+            {isLoading ? "Chargement…" : "Système sélectionné"}
+          </option>
+        )}
         {gameSystems.map((gameSystem) => (
           <option key={gameSystem.id} value={gameSystem.id}>
             {gameSystem.name}
@@ -114,7 +133,7 @@ export default function CampaignFilters({ value, onChange }: TCampaignFilters) {
           content="Réinitialiser"
           variant="dark"
           type="button"
-          onClick={() => onChange({})}
+          onClick={handleReset}
         />
       )}
     </div>

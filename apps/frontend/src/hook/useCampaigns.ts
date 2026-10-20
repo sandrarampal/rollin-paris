@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { campaignApi, type Campaign } from "@/api";
 import type { FindCampaignsQuery } from "@/api/campaign";
 
@@ -11,18 +11,15 @@ type Result = {
 };
 
 export default function useCampaigns(query: FindCampaignsQuery = {}) {
-  // Incrémenté par refetch() pour relancer l'appel avec les mêmes filtres
-  const [reloadCount, setReloadCount] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
 
   // Clé stable : un nouvel objet `query` à chaque rendu ne relance pas l'appel
-  const queryKey = JSON.stringify(query);
-  const requestKey = `${queryKey}#${reloadCount}`;
+  const requestKey = JSON.stringify(query);
 
   useEffect(() => {
     let cancelled = false;
 
-    campaignApi.getCampaigns(JSON.parse(queryKey)).then(
+    campaignApi.getCampaigns(JSON.parse(requestKey)).then(
       (campaigns) => {
         if (!cancelled) setResult({ requestKey, campaigns, error: null });
       },
@@ -41,14 +38,11 @@ export default function useCampaigns(query: FindCampaignsQuery = {}) {
     return () => {
       cancelled = true;
     };
-  }, [queryKey, requestKey]);
-
-  const refetch = useCallback(() => setReloadCount((count) => count + 1), []);
+  }, [requestKey]);
 
   return {
     campaigns: result?.campaigns ?? [],
     isLoading: result?.requestKey !== requestKey,
     error: result?.requestKey === requestKey ? result.error : null,
-    refetch,
   };
 }
