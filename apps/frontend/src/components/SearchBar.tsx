@@ -21,8 +21,8 @@ export default function SearchBar({ className = "" }: TSearchBar) {
     const trimmed = query.trim();
     router.push(
       trimmed
-        ? `/campaign-announcement?q=${encodeURIComponent(trimmed)}`
-        : "/campaign-announcement",
+        ? `/campaign-opened?q=${encodeURIComponent(trimmed)}`
+        : "/campaign-opened",
     );
   };
 

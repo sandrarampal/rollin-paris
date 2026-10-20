@@ -23,8 +23,22 @@ export function createCampaign(
   });
 }
 
-export function getCampaigns(): Promise<Campaign[]> {
-  return apiFetch<Campaign[]>("/campaigns");
+export interface FindCampaignsQuery {
+  name?: string;
+  gameSystemId?: string;
+  gameSystemName?: string;
+  experienceLevel?: Campaign["experienceLevel"];
+}
+
+export function getCampaigns(
+  query: FindCampaignsQuery = {},
+): Promise<Campaign[]> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value) params.set(key, value);
+  }
+  const search = params.toString();
+  return apiFetch<Campaign[]>(`/campaigns${search ? `?${search}` : ""}`);
 }
 
 export function getCampaign(id: string): Promise<Campaign> {

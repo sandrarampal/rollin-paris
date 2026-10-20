@@ -22,7 +22,7 @@ export default function PrivateHeader() {
           <Button
             content="Nouvelle campagne"
             variant="gold"
-            href="/campaign-announcement/new"
+            href="/campaign-opened/new"
           />
         </div>
       </div>
