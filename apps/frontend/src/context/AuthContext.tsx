@@ -12,6 +12,7 @@ import {
   authApi,
   clearAccessToken,
   getAccessToken,
+  setUnauthorizedHandler,
   type User,
 } from "@/api";
 import type { LoginPayload, RegisterPayload } from "@/api/auth";
@@ -20,6 +21,8 @@ type TAuthContext = {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  // Vrai quand la session a pris fin sur un 401 et non par une déconnexion
+  sessionExpired: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
   logout: () => Promise<void>;
@@ -35,12 +38,23 @@ export default function AuthProvider({
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   // Nettoie la session locale sans appeler l'API (token déjà invalide)
   const clearSession = useCallback(() => {
     clearAccessToken();
     setUser(null);
   }, []);
+
+  const expireSession = useCallback(() => {
+    clearSession();
+    setSessionExpired(true);
+  }, [clearSession]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(expireSession);
+    return () => setUnauthorizedHandler(null);
+  }, [expireSession]);
 
   const logout = useCallback(async () => {
     try {
@@ -50,6 +64,9 @@ export default function AuthProvider({
       // déconnexion côté client : le token est supprimé dans tous les cas.
     } finally {
       setUser(null);
+      // Un 401 sur la révocation ne doit pas faire passer la déconnexion
+      // volontaire pour une expiration
+      setSessionExpired(false);
     }
   }, []);
 
@@ -104,12 +121,14 @@ export default function AuthProvider({
   const login = useCallback(async (payload: LoginPayload) => {
     const response = await authApi.login(payload);
     setUser(response.user);
+    setSessionExpired(false);
     return response.user;
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload) => {
     const response = await authApi.register(payload);
     setUser(response.user);
+    setSessionExpired(false);
     return response.user;
   }, []);
 
@@ -118,12 +137,13 @@ export default function AuthProvider({
       user,
       isAuthenticated: user !== null,
       isLoading,
+      sessionExpired,
       login,
       register,
       logout,
       refreshUser,
     }),
-    [user, isLoading, login, register, logout, refreshUser],
+    [user, isLoading, sessionExpired, login, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

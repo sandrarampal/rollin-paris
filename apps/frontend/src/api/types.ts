@@ -15,11 +15,12 @@ export interface AuthTokenResponse {
 export interface Campaign {
   id: string;
   name: string;
-  description?: string;
+  // Champs optionnels renvoyés à null par l'API lorsqu'ils ne sont pas renseignés
+  description: string | null;
   status: "OPEN" | "CLOSED" | "PAUSED" | "COMPLETED";
-  maxPlayers?: number;
-  averageSessionDuration?: number;
-  experienceLevel?: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS";
+  maxPlayers: number | null;
+  averageSessionDuration: number | null;
+  experienceLevel: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS" | null;
   gameMasterId: string;
   gameSystemId: string;
   gameSystem?: { name: string };

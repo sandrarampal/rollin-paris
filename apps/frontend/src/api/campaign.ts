@@ -27,7 +27,7 @@ export interface FindCampaignsQuery {
   name?: string;
   gameSystemId?: string;
   gameSystemName?: string;
-  experienceLevel?: Campaign["experienceLevel"];
+  experienceLevel?: NonNullable<Campaign["experienceLevel"]>;
   status?: Campaign["status"];
 }
 
@@ -43,21 +43,21 @@ export function getCampaigns(
 }
 
 export function getCampaign(id: string): Promise<Campaign> {
-  return apiFetch<Campaign>(`/campaigns/${id}`);
+  return apiFetch<Campaign>(`/campaigns/${encodeURIComponent(id)}`);
 }
 
 export function updateCampaign(
   payload: UpdateCampaignPayload,
   id: string,
 ): Promise<Campaign> {
-  return apiFetch<Campaign>(`/campaigns/${id}`, {
+  return apiFetch<Campaign>(`/campaigns/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(payload),
   });
 }
 
 export function deleteCampaign(id: string): Promise<void> {
-  return apiFetch(`/campaigns/${id}`, {
+  return apiFetch(`/campaigns/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }

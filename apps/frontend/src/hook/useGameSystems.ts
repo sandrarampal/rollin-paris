@@ -1,36 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { gameSystemApi, type GameSystem } from "@/api";
+import { gameSystemApi } from "@/api";
+import useApiResource from "./useApiResource";
 
 export default function useGameSystems() {
-  const [gameSystems, setGameSystems] = useState<GameSystem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  const { data, isLoading, error } = useApiResource(
+    null,
+    gameSystemApi.getGameSystems,
+  );
 
-  useEffect(() => {
-    let cancelled = false;
-
-    gameSystemApi
-      .getGameSystems()
-      .then(
-        (data) => {
-          if (!cancelled) setGameSystems(data);
-        },
-        (err) => {
-          if (!cancelled) {
-            setError(err instanceof Error ? err : new Error(String(err)));
-          }
-        },
-      )
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return { gameSystems, isLoading, error };
+  return { gameSystems: data ?? [], isLoading, error };
 }

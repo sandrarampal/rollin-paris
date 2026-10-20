@@ -22,21 +22,21 @@ export function getGameSystems(): Promise<GameSystem[]> {
 }
 
 export function getGameSystem(id: string): Promise<GameSystem> {
-  return apiFetch<GameSystem>(`/game-systems/${id}`);
+  return apiFetch<GameSystem>(`/game-systems/${encodeURIComponent(id)}`);
 }
 
 export function updateGameSystem(
   payload: UpdateGameSystemPayload,
   id: string,
 ): Promise<GameSystem> {
-  return apiFetch<GameSystem>(`/game-systems/${id}`, {
+  return apiFetch<GameSystem>(`/game-systems/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(payload),
   });
 }
 
 export function deleteGameSystem(id: string): Promise<void> {
-  return apiFetch(`/game-systems/${id}`, {
+  return apiFetch(`/game-systems/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }

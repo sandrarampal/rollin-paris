@@ -1,11 +1,8 @@
-import { ChevronRight, Clock, Crown, Signal, Users } from "lucide-react";
+import { ChevronRight, Crown } from "lucide-react";
 import Link from "next/link";
 import type { Campaign } from "@/api";
 import Card from "@/components/Card";
-import {
-  EXPERIENCE_LEVEL_LABELS,
-  formatDuration,
-} from "@/utils/campaignLabels";
+import { getCampaignDetails } from "@/utils/campaignLabels";
 
 type TCampaignCard = {
   campaign: Campaign;
@@ -13,23 +10,7 @@ type TCampaignCard = {
 };
 
 export default function CampaignCard({ campaign, href }: TCampaignCard) {
-  const details = [
-    campaign.experienceLevel && {
-      icon: Signal,
-      label: "Niveau",
-      value: EXPERIENCE_LEVEL_LABELS[campaign.experienceLevel],
-    },
-    campaign.maxPlayers && {
-      icon: Users,
-      label: "Joueurs",
-      value: `${campaign.maxPlayers} max`,
-    },
-    campaign.averageSessionDuration && {
-      icon: Clock,
-      label: "Session",
-      value: formatDuration(campaign.averageSessionDuration),
-    },
-  ].filter(Boolean) as { icon: typeof Users; label: string; value: string }[];
+  const details = getCampaignDetails(campaign);
 
   return (
     <Link

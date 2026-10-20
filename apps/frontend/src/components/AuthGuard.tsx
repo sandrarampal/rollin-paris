@@ -14,7 +14,7 @@ const GUEST_ONLY_ROUTES = ["/", "/login", "/signup"];
 // Le token est dans le localStorage, invisible côté serveur : la protection
 // des pages se fait donc côté client, une fois la session restaurée.
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, sessionExpired } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -28,7 +28,10 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
 
-    const justLoggedOut = wasAuthenticated.current && !isAuthenticated;
+    // Une session expirée (401) n'est pas une déconnexion volontaire : on
+    // garde la page demandée pour y revenir après reconnexion
+    const justLoggedOut =
+      wasAuthenticated.current && !isAuthenticated && !sessionExpired;
     wasAuthenticated.current = isAuthenticated;
 
     if (!isPublic && !isAuthenticated) {
@@ -47,7 +50,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       // écraser le paramètre redirect
       router.replace(getRedirectPath());
     }
-  }, [isLoading, isAuthenticated, isPublic, isGuestOnly, pathname, router]);
+  }, [
+    isLoading,
+    isAuthenticated,
+    sessionExpired,
+    isPublic,
+    isGuestOnly,
+    pathname,
+    router,
+  ]);
 
   // Rien n'est affiché tant qu'on ne sait pas si l'utilisateur est connecté,
   // pour ne pas laisser apparaître une page à laquelle il n'a pas accès.
