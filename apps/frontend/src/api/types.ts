@@ -22,6 +22,8 @@ export interface Campaign {
   experienceLevel?: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS";
   gameMasterId: string;
   gameSystemId: string;
+  gameSystem?: { name: string };
+  gameMaster?: { pseudo: string };
 }
 
 export interface GameSystem {

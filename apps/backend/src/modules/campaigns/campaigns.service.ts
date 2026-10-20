@@ -15,7 +15,8 @@ export class CampaignsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(query: FindCampaignsQueryDto = {}): Promise<Campaign[]> {
-    const { name, gameSystemId, gameSystemName, experienceLevel } = query;
+    const { name, gameSystemId, gameSystemName, experienceLevel, status } =
+      query;
     const where: Prisma.CampaignWhereInput = {};
 
     if (name?.trim()) {
@@ -34,6 +35,9 @@ export class CampaignsService {
       where.experienceLevel = {
         in: [...new Set([experienceLevel, ExperienceLevel.ALL_LEVELS])],
       };
+    }
+    if (status) {
+      where.status = status;
     }
 
     return this.prisma.campaign.findMany({

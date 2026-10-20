@@ -8,7 +8,7 @@ import useAuth from "@/hook/useAuth";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
-  { href: "/campaign-announcement", label: "Annonces", icon: Megaphone },
+  { href: "/campaign-opened", label: "Annonces", icon: Megaphone },
   { href: "/campaign-joined", label: "Mes campagnes", icon: Users },
   { href: "/game-systems", label: "Systèmes de jeu", icon: Dices },
 ];
