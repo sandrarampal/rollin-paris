@@ -36,14 +36,14 @@ export const getCampaignDetails = (campaign: Campaign): CampaignDetail[] => {
       value: EXPERIENCE_LEVEL_LABELS[campaign.experienceLevel],
     });
   }
-  if (campaign.maxPlayers) {
+  if (campaign.maxPlayers != null) {
     details.push({
       icon: Users,
       label: "Joueurs",
       value: `${campaign.maxPlayers} max`,
     });
   }
-  if (campaign.averageSessionDuration) {
+  if (campaign.averageSessionDuration != null) {
     details.push({
       icon: Clock,
       label: "Durée de session",

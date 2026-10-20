@@ -1,6 +1,13 @@
 import { Crown } from "lucide-react";
 import type { Campaign } from "@/api";
 
+// Une campagne en pause peut rouvrir : on ne la présente pas comme fermée
+const STATUS_MESSAGES: Record<Exclude<Campaign["status"], "OPEN">, string> = {
+  PAUSED: "Cette campagne est en pause et ne recrute pas pour le moment.",
+  CLOSED: "Cette campagne ne recrute plus de joueurs.",
+  COMPLETED: "Cette campagne est terminée.",
+};
+
 type TCampaignDetailHeader = {
   campaign: Campaign;
 };
@@ -29,7 +36,7 @@ export default function CampaignDetailHeader({
 
       {campaign.status !== "OPEN" && (
         <p className="text-label text-error">
-          Cette campagne ne recrute plus de joueurs.
+          {STATUS_MESSAGES[campaign.status]}
         </p>
       )}
     </header>

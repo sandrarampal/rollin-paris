@@ -1,5 +1,5 @@
 type TCampaignDescription = {
-  description?: string;
+  description: string | null;
 };
 
 export default function CampaignDescription({

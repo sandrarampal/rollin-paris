@@ -26,6 +26,14 @@ export function clearAccessToken(): void {
   localStorage.removeItem(ACCESS_TOKEN_KEY);
 }
 
+// Appelé quand l'API rejette le token stocké (expiré ou révoqué), pour que
+// l'app termine la session sans que chaque page ait à gérer le 401
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
@@ -44,6 +52,10 @@ export async function apiFetch<T>(
   const res = await fetch(`${API_URL}${path}`, { ...init, headers });
 
   if (!res.ok) {
+    // Sans token envoyé, un 401 est une erreur métier (ex. mauvais mot de
+    // passe) et non une session expirée
+    if (res.status === 401 && token) unauthorizedHandler?.();
+
     const message = await res
       .json()
       .then((body: { message?: string | string[] }) =>
