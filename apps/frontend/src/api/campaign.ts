@@ -4,11 +4,11 @@ import type { Campaign } from "./types";
 export interface CreateCampaignPayload {
   name: string;
   description?: string;
-  status: "OPEN" | "CLOSED" | "PAUSED" | "COMPLETED";
+  status: Campaign["status"];
   maxPlayers?: number;
   averageSessionDuration?: number;
-  experienceLevel?: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS";
-  gameMasterId: string;
+  experienceLevel?: NonNullable<Campaign["experienceLevel"]>;
+  // Le MJ n'est pas envoyé : le back le déduit du token de l'utilisateur
   gameSystemId: string;
 }
 
