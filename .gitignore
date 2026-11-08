@@ -28,3 +28,6 @@ apps/api/prisma/*.db
 
 # testing
 coverage/
+
+.agents/
+skills-lock.json
