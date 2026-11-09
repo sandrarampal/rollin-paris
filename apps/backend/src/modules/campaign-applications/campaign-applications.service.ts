@@ -113,7 +113,6 @@ export class CampaignApplicationsService {
       );
     }
 
-    // Revenir sur une décision obligerait à retirer le membre : hors périmètre
     if (application.status !== ApplicationStatus.PENDING) {
       throw new ConflictException('This application has already been decided');
     }
@@ -136,7 +135,6 @@ export class CampaignApplicationsService {
     // maxPlayers null ou 0 : pas de limite de places
     const { maxPlayers } = application.campaign;
     if (maxPlayers) {
-      // shortcut: compter puis insérer laisse passer deux acceptations simultanées sur la dernière place, passer en transaction Serializable si ça arrive
       const players = await this.prisma.campaignMembership.count({
         where: {
           campaignId: application.campaignId,
