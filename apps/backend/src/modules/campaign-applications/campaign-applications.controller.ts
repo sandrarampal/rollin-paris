@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -18,6 +19,17 @@ export class CampaignApplicationsController {
   constructor(
     private readonly campaignApplicationsService: CampaignApplicationsService,
   ) {}
+
+  @Get()
+  findAll(
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.campaignApplicationsService.findAllInCampaign(
+      campaignId,
+      userId,
+    );
+  }
 
   @Post()
   @HttpCode(201)

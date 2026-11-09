@@ -4,7 +4,10 @@ import { CampaignApplicationsService } from './campaign-applications.service';
 
 describe('CampaignApplicationsController', () => {
   let controller: CampaignApplicationsController;
-  let campaignApplicationsService: { create: jest.Mock };
+  let campaignApplicationsService: {
+    create: jest.Mock;
+    findAllInCampaign: jest.Mock;
+  };
 
   const application = {
     id: 'application-1',
@@ -14,7 +17,10 @@ describe('CampaignApplicationsController', () => {
   };
 
   beforeEach(async () => {
-    campaignApplicationsService = { create: jest.fn() };
+    campaignApplicationsService = {
+      create: jest.fn(),
+      findAllInCampaign: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [CampaignApplicationsController],
@@ -47,5 +53,19 @@ describe('CampaignApplicationsController', () => {
       'applicant-1',
     );
     expect(result).toBe(application);
+  });
+
+  it('findAll delegates to CampaignApplicationsService.findAllInCampaign with the current user', async () => {
+    campaignApplicationsService.findAllInCampaign.mockResolvedValue([
+      application,
+    ]);
+
+    const result = await controller.findAll('campaign-1', 'gm-1');
+
+    expect(campaignApplicationsService.findAllInCampaign).toHaveBeenCalledWith(
+      'campaign-1',
+      'gm-1',
+    );
+    expect(result).toEqual([application]);
   });
 });
