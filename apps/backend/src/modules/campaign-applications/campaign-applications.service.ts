@@ -66,7 +66,10 @@ export class CampaignApplicationsService {
     });
 
     if (membership) {
-      throw new ConflictException('You are already a member of this campaign');
+      throw new ConflictException({
+        message: 'You are already a member of this campaign',
+        code: 'ALREADY_MEMBER',
+      });
     }
 
     try {
@@ -80,9 +83,10 @@ export class CampaignApplicationsService {
     } catch (error) {
       // @@unique([campaignId, applicantId]) : une seule candidature par campagne
       if (isUniqueConstraintError(error)) {
-        throw new ConflictException(
-          'You have already applied to this campaign',
-        );
+        throw new ConflictException({
+          message: 'You have already applied to this campaign',
+          code: 'ALREADY_APPLIED',
+        });
       }
       throw error;
     }

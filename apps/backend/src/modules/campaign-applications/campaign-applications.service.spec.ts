@@ -111,6 +111,9 @@ describe('CampaignApplicationsService', () => {
     await expect(
       service.create(campaignId, dto, applicantId),
     ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_MEMBER' } });
     expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
   });
 
@@ -124,6 +127,9 @@ describe('CampaignApplicationsService', () => {
     await expect(
       service.create(campaignId, dto, applicantId),
     ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_APPLIED' } });
   });
 
   describe('findAllInCampaign', () => {

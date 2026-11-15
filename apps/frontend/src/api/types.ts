@@ -27,6 +27,15 @@ export interface Campaign {
   gameMaster?: { pseudo: string };
 }
 
+export interface CampaignApplication {
+  id: string;
+  message: string | null;
+  status: "PENDING" | "ACCEPTED" | "REJECTED";
+  createdAt: string;
+  campaignId: string;
+  applicantId: string;
+}
+
 export interface GameSystem {
   id: string;
   name: string;

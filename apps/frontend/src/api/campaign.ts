@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import type { Campaign } from "./types";
+import type { Campaign, CampaignApplication } from "./types";
 
 export interface CreateCampaignPayload {
   name: string;
@@ -60,4 +60,14 @@ export function deleteCampaign(id: string): Promise<void> {
   return apiFetch(`/campaigns/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+export function applyToCampaign(
+  campaignId: string,
+  message?: string,
+): Promise<CampaignApplication> {
+  return apiFetch<CampaignApplication>(
+    `/campaigns/${encodeURIComponent(campaignId)}/applications`,
+    { method: "POST", body: JSON.stringify({ message }) },
+  );
 }

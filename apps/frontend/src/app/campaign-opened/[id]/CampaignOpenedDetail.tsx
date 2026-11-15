@@ -2,9 +2,11 @@
 
 import { ApiError } from "@/api";
 import BackLink from "@/components/BackLink";
+import CampaignApplication from "@/components/CampaignApplication";
 import CampaignDescription from "@/components/CampaignDescription";
 import CampaignDetailHeader from "@/components/CampaignDetailHeader";
 import CampaignDetailInfos from "@/components/CampaignDetailInfos";
+import useAuth from "@/hook/useAuth";
 import useCampaign from "@/hook/useCampaign";
 
 function getErrorMessage(error: Error): string {
@@ -21,6 +23,7 @@ function getErrorMessage(error: Error): string {
 
 export default function CampaignOpenedDetail({ id }: { id: string }) {
   const { campaign, isLoading, error } = useCampaign(id);
+  const { user } = useAuth();
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
@@ -38,6 +41,11 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
             <CampaignDetailHeader campaign={campaign} />
             <CampaignDetailInfos campaign={campaign} />
             <CampaignDescription description={campaign.description} />
+            {campaign.status === "OPEN" &&
+              user &&
+              user.id !== campaign.gameMasterId && (
+                <CampaignApplication campaign={campaign} />
+              )}
           </article>
         )
       )}
