@@ -27,7 +27,9 @@ describe('SessionsService', () => {
       findMany: jest.Mock;
       count: jest.Mock;
       create: jest.Mock;
+      update: jest.Mock;
     };
+    sessionParticipant: { count: jest.Mock; updateMany: jest.Mock };
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
   };
@@ -67,7 +69,12 @@ describe('SessionsService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
+        update: jest.fn().mockResolvedValue({ id: 'session-1' }),
         create: jest.fn().mockResolvedValue({ id: 'session-1' }),
+      },
+      sessionParticipant: {
+        count: jest.fn().mockResolvedValue(0),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       // Transaction interactive : le callback reçoit le client mocké
       $transaction: jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
@@ -549,6 +556,302 @@ describe('SessionsService', () => {
       await expect(service.findOne('session-1', userId)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('update', () => {
+    const sessionId = 'session-1';
+    const current = {
+      status: SessionStatus.PUBLISHED,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: null as string | null,
+    };
+    // 1er $queryRaw : lockSession, les suivants : lockLocation (lieu trouvé)
+    const lockReturns = (session: object | undefined) =>
+      prisma.$queryRaw.mockResolvedValueOnce(session ? [session] : []);
+    const updatedData = () =>
+      (prisma.session.update.mock.calls[0] as [{ data: object }])[0].data;
+
+    beforeEach(() => lockReturns(current));
+
+    it('updates the provided fields only', async () => {
+      const result = await service.update(
+        sessionId,
+        { title: 'Nouveau titre', theme: null },
+        gameMasterId,
+      );
+
+      expect(prisma.session.update).toHaveBeenCalledWith({
+        where: { id: sessionId },
+        data: expect.objectContaining({
+          title: 'Nouveau titre',
+          theme: null,
+          startsAt: undefined,
+          locationId: undefined,
+        }) as object,
+      });
+      expect(result).toEqual({ id: 'session-1' });
+    });
+
+    it('does not re-check the booking when time and location are unchanged', async () => {
+      await service.update(sessionId, { title: 'Nouveau titre' }, gameMasterId);
+
+      expect(prisma.locationAvailability.findMany).not.toHaveBeenCalled();
+    });
+
+    it('re-checks the booking of a moved session, excluding itself', async () => {
+      const later = {
+        startsAt: new Date('2030-01-10T19:00:00.000Z'),
+        endsAt: new Date('2030-01-10T22:00:00.000Z'),
+      };
+
+      await service.update(sessionId, later, gameMasterId);
+
+      expect(prisma.session.findFirst).toHaveBeenCalledWith({
+        where: {
+          locationId,
+          status: { not: SessionStatus.CANCELLED },
+          startsAt: { lt: later.endsAt },
+          endsAt: { gt: later.startsAt },
+          id: { not: sessionId },
+        },
+        select: { id: true },
+      });
+      expect(updatedData()).toMatchObject(later);
+    });
+
+    it('puts confirmed players back to pending when the session moves', async () => {
+      await service.update(
+        sessionId,
+        { locationId: 'location-2' },
+        gameMasterId,
+      );
+
+      expect(prisma.sessionParticipant.updateMany).toHaveBeenCalledWith({
+        where: {
+          sessionId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.CONFIRMED,
+        },
+        data: { status: ParticipationStatus.PENDING },
+      });
+    });
+
+    it('keeps participations when the session does not move', async () => {
+      await service.update(
+        sessionId,
+        { title: 'Nouveau titre', startsAt },
+        gameMasterId,
+      );
+
+      expect(prisma.sessionParticipant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('skips the confirmed players check when the session moves', async () => {
+      prisma.sessionParticipant.count.mockResolvedValue(3);
+
+      await service.update(
+        sessionId,
+        { maxPlayers: 2, locationId: 'location-2' },
+        gameMasterId,
+      );
+
+      expect(prisma.sessionParticipant.count).not.toHaveBeenCalled();
+      expect(updatedData()).toMatchObject({ maxPlayers: 2 });
+    });
+
+    it('rejects a move onto a booked range', async () => {
+      prisma.session.findFirst.mockResolvedValue({ id: 'other' });
+
+      await expect(
+        service.update(sessionId, { locationId: 'location-2' }, gameMasterId),
+      ).rejects.toMatchObject({
+        response: { code: 'LOCATION_ALREADY_BOOKED' },
+      });
+      expect(prisma.session.update).not.toHaveBeenCalled();
+    });
+
+    it('checks the merged range: a new end before the current start is rejected', async () => {
+      await expect(
+        service.update(
+          sessionId,
+          { endsAt: new Date('2030-01-10T17:00:00.000Z') },
+          gameMasterId,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rejects going back from published to draft', async () => {
+      await expect(
+        service.update(
+          sessionId,
+          { status: SessionStatus.DRAFT },
+          gameMasterId,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'INVALID_STATUS_TRANSITION' },
+      });
+    });
+
+    it.each([SessionStatus.CANCELLED, SessionStatus.COMPLETED])(
+      'rejects any change on a %s session',
+      async (status) => {
+        prisma.$queryRaw.mockReset();
+        lockReturns({ ...current, status });
+
+        await expect(
+          service.update(sessionId, { title: 'Titre' }, gameMasterId),
+        ).rejects.toMatchObject({ response: { code: 'SESSION_CLOSED' } });
+      },
+    );
+
+    it('rejects any change on a session that has started', async () => {
+      prisma.$queryRaw.mockReset();
+      lockReturns({
+        ...current,
+        startsAt: new Date('2020-01-10T18:00:00.000Z'),
+        endsAt: new Date('2020-01-10T21:00:00.000Z'),
+      });
+
+      await expect(
+        service.update(sessionId, { title: 'Titre' }, gameMasterId),
+      ).rejects.toMatchObject({
+        response: { code: 'SESSION_ALREADY_STARTED' },
+      });
+    });
+
+    it('rejects a maxPlayers below the confirmed players', async () => {
+      prisma.sessionParticipant.count.mockResolvedValue(3);
+
+      await expect(
+        service.update(sessionId, { maxPlayers: 2 }, gameMasterId),
+      ).rejects.toMatchObject({
+        response: { code: 'MAX_PLAYERS_BELOW_CONFIRMED' },
+      });
+      expect(prisma.sessionParticipant.count).toHaveBeenCalledWith({
+        where: {
+          sessionId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.CONFIRMED,
+        },
+      });
+    });
+
+    it('accepts removing the player limit', async () => {
+      await service.update(sessionId, { maxPlayers: null }, gameMasterId);
+
+      expect(prisma.sessionParticipant.count).not.toHaveBeenCalled();
+      expect(updatedData()).toMatchObject({ maxPlayers: null });
+    });
+
+    it('forbids a user who is not the game master', async () => {
+      await expect(
+        service.update(sessionId, { title: 'Titre' }, 'someone-else'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('hides the draft of another game master behind a 404', async () => {
+      prisma.$queryRaw.mockReset();
+      lockReturns({ ...current, status: SessionStatus.DRAFT });
+
+      await expect(
+        service.update(sessionId, { title: 'Titre' }, 'someone-else'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('throws NotFoundException for a missing session', async () => {
+      prisma.$queryRaw.mockReset();
+      lockReturns(undefined);
+
+      await expect(
+        service.update(sessionId, { title: 'Titre' }, gameMasterId),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects another game system for a campaign session', async () => {
+      prisma.$queryRaw.mockReset();
+      lockReturns({ ...current, campaignId: 'campaign-1' });
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameSystemId: 'campaign-system',
+      });
+
+      await expect(
+        service.update(sessionId, { gameSystemId: 'other' }, gameMasterId),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('throws GAME_SYSTEM_NOT_FOUND for an unknown game system on a one-shot', async () => {
+      prisma.gameSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update(sessionId, { gameSystemId: 'unknown' }, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'GAME_SYSTEM_NOT_FOUND' } });
+    });
+  });
+
+  describe('cancel', () => {
+    const sessionId = 'session-1';
+    const current = {
+      status: SessionStatus.PUBLISHED,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: null,
+    };
+
+    beforeEach(() => prisma.$queryRaw.mockResolvedValueOnce([current]));
+
+    it('cancels the session and the active participations of its players', async () => {
+      prisma.session.update.mockResolvedValue({
+        id: sessionId,
+        status: SessionStatus.CANCELLED,
+      });
+
+      const result = await service.cancel(sessionId, gameMasterId);
+
+      expect(prisma.sessionParticipant.updateMany).toHaveBeenCalledWith({
+        where: {
+          sessionId,
+          role: SessionParticipantRole.PLAYER,
+          status: {
+            in: [ParticipationStatus.PENDING, ParticipationStatus.CONFIRMED],
+          },
+        },
+        data: { status: ParticipationStatus.CANCELLED },
+      });
+      expect(prisma.session.update).toHaveBeenCalledWith({
+        where: { id: sessionId },
+        data: { status: SessionStatus.CANCELLED },
+      });
+      expect(result).toEqual({
+        id: sessionId,
+        status: SessionStatus.CANCELLED,
+      });
+      // Une annulation libère la plage : rien à revérifier
+      expect(prisma.locationAvailability.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects an already cancelled session', async () => {
+      prisma.$queryRaw.mockReset();
+      prisma.$queryRaw.mockResolvedValueOnce([
+        { ...current, status: SessionStatus.CANCELLED },
+      ]);
+
+      await expect(
+        service.cancel(sessionId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'SESSION_CLOSED' } });
+      expect(prisma.sessionParticipant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('forbids a user who is not the game master', async () => {
+      await expect(
+        service.cancel(sessionId, 'someone-else'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.session.update).not.toHaveBeenCalled();
     });
   });
 });

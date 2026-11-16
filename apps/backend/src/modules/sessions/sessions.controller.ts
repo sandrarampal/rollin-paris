@@ -6,12 +6,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
+import { UpdateSessionDto } from './dto/update-session.dto';
 import { SessionsService } from './sessions.service';
 
 @ApiTags('sessions')
@@ -43,5 +45,23 @@ export class SessionsController {
     @CurrentUser('sub') gameMasterId: string,
   ) {
     return this.sessionsService.create(createSessionDto, gameMasterId);
+  }
+
+  @Put(':id')
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateSessionDto: UpdateSessionDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.update(id, updateSessionDto, userId);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.cancel(id, userId);
   }
 }

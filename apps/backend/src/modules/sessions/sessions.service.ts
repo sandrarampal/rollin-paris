@@ -16,7 +16,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { coversRange, overlapsWhere, TimeRange } from '../locations/time-range';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
+import { UpdateSessionDto } from './dto/update-session.dto';
 import { lockLocation } from './location-lock';
+import { LockedSession, lockSession } from './session-lock';
 import {
   ACTIVE_STATUSES,
   isActive,
@@ -42,6 +44,31 @@ const participantsFor = (userId: string) =>
     where: { OR: [ACTIVE_PARTICIPATION, { userId }] },
     orderBy: { joinedAt: 'asc' },
   }) satisfies Prisma.Session$participantsArgs;
+
+const confirmedPlayersOf = (sessionId: string) =>
+  ({
+    sessionId,
+    role: SessionParticipantRole.PLAYER,
+    status: ParticipationStatus.CONFIRMED,
+  }) satisfies Prisma.SessionParticipantWhereInput;
+
+// Changements de statut permis au MJ. Record complet : un nouveau statut doit
+// déclarer ses transitions ; aucune transition = séance figée.
+const STATUS_TRANSITIONS: Record<SessionStatus, readonly SessionStatus[]> = {
+  [SessionStatus.DRAFT]: [SessionStatus.PUBLISHED, SessionStatus.CANCELLED],
+  [SessionStatus.PUBLISHED]: [SessionStatus.CANCELLED],
+  [SessionStatus.CANCELLED]: [],
+  [SessionStatus.COMPLETED]: [],
+};
+
+const assertValidRange = ({ startsAt, endsAt }: TimeRange) => {
+  if (endsAt <= startsAt) {
+    throw new BadRequestException('endsAt must be after startsAt');
+  }
+  if (startsAt <= new Date()) {
+    throw new BadRequestException('A session must start in the future');
+  }
+};
 
 // Un brouillon n'est visible que par son MJ
 const visibleTo = (userId: string): Prisma.SessionWhereInput => ({
@@ -160,13 +187,7 @@ export class SessionsService {
 
   async create(dto: CreateSessionDto, gameMasterId: string) {
     const { startsAt, endsAt, locationId, campaignId } = dto;
-
-    if (endsAt <= startsAt) {
-      throw new BadRequestException('endsAt must be after startsAt');
-    }
-    if (startsAt <= new Date()) {
-      throw new BadRequestException('A session must start in the future');
-    }
+    assertValidRange({ startsAt, endsAt });
 
     const { gameSystemId, maxPlayers } = await this.resolveContext(
       dto,
@@ -222,12 +243,179 @@ export class SessionsService {
     });
   }
 
+  async update(id: string, dto: UpdateSessionDto, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await this.lockModifiable(tx, id, userId);
+
+      const status = dto.status ?? current.status;
+      if (
+        status !== current.status &&
+        !STATUS_TRANSITIONS[current.status].includes(status)
+      ) {
+        throw new ConflictException({
+          message: `A ${current.status.toLowerCase()} session cannot become ${status.toLowerCase()}`,
+          code: 'INVALID_STATUS_TRANSITION',
+        });
+      }
+
+      const range: TimeRange = {
+        startsAt: dto.startsAt ?? current.startsAt,
+        endsAt: dto.endsAt ?? current.endsAt,
+      };
+      assertValidRange(range);
+
+      if (dto.gameSystemId) {
+        await this.assertGameSystemUpdatable(tx, dto.gameSystemId, current);
+      }
+
+      const locationId = dto.locationId ?? current.locationId;
+      const moved =
+        locationId !== current.locationId ||
+        range.startsAt.getTime() !== current.startsAt.getTime() ||
+        range.endsAt.getTime() !== current.endsAt.getTime();
+
+      if (moved) {
+        // Nouvelle plage ou nouveau lieu : on revérifie la réservation, puis les
+        // joueurs confirmés repassent en attente pour valider le nouvel horaire
+        await this.assertLocationBookable(tx, locationId, range, id);
+        await tx.sessionParticipant.updateMany({
+          where: confirmedPlayersOf(id),
+          data: { status: ParticipationStatus.PENDING },
+        });
+      } else if (dto.maxPlayers != null) {
+        // Inutile après un déplacement : plus aucun joueur n'y est confirmé
+        await this.assertMaxPlayersFits(tx, id, dto.maxPlayers);
+      }
+
+      return tx.session.update({
+        where: { id },
+        data: {
+          title: dto.title,
+          theme: dto.theme,
+          startsAt: dto.startsAt,
+          endsAt: dto.endsAt,
+          maxPlayers: dto.maxPlayers,
+          status: dto.status,
+          locationNote: dto.locationNote,
+          locationId: dto.locationId,
+          gameSystemId: dto.gameSystemId,
+        },
+      });
+    });
+  }
+
+  // Annule la séance : sa plage est libérée et les participations des joueurs
+  // (en attente ou confirmées) sont annulées ; le MJ garde la sienne.
+  async cancel(id: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockModifiable(tx, id, userId);
+
+      await tx.sessionParticipant.updateMany({
+        where: {
+          sessionId: id,
+          role: SessionParticipantRole.PLAYER,
+          ...ACTIVE_PARTICIPATION,
+        },
+        data: { status: ParticipationStatus.CANCELLED },
+      });
+
+      return tx.session.update({
+        where: { id },
+        data: { status: SessionStatus.CANCELLED },
+      });
+    });
+  }
+
+  // Verrouille la séance et vérifie que l'utilisateur peut encore la modifier.
+  // L'état renvoyé est celui du dernier commit : toute décision s'y fonde.
+  private async lockModifiable(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ): Promise<LockedSession> {
+    const current = await lockSession(tx, id);
+    // Brouillon d'un autre MJ : 404 comme en lecture, pour ne pas révéler qu'il existe
+    if (
+      !current ||
+      (current.status === SessionStatus.DRAFT &&
+        current.gameMasterId !== userId)
+    ) {
+      throw new NotFoundException(`Session with id ${id} not found`);
+    }
+    if (current.gameMasterId !== userId) {
+      throw new ForbiddenException(
+        'Only the game master can modify this session',
+      );
+    }
+    if (STATUS_TRANSITIONS[current.status].length === 0) {
+      throw new ConflictException({
+        message: `A ${current.status.toLowerCase()} session cannot be modified`,
+        code: 'SESSION_CLOSED',
+      });
+    }
+    if (current.startsAt <= new Date()) {
+      throw new ConflictException({
+        message: 'A session that has started cannot be modified',
+        code: 'SESSION_ALREADY_STARTED',
+      });
+    }
+    return current;
+  }
+
+  private async assertMaxPlayersFits(
+    tx: Prisma.TransactionClient,
+    sessionId: string,
+    maxPlayers: number,
+  ) {
+    const confirmed = await tx.sessionParticipant.count({
+      where: confirmedPlayersOf(sessionId),
+    });
+    if (confirmed > maxPlayers) {
+      throw new ConflictException({
+        message: `The session already has ${confirmed} confirmed players`,
+        code: 'MAX_PLAYERS_BELOW_CONFIRMED',
+      });
+    }
+  }
+
+  // Une séance de campagne garde le système de la campagne ; un one-shot peut en changer
+  private async assertGameSystemUpdatable(
+    tx: Prisma.TransactionClient,
+    gameSystemId: string,
+    session: { campaignId: string | null },
+  ) {
+    if (session.campaignId) {
+      const campaign = await tx.campaign.findUnique({
+        where: { id: session.campaignId },
+        select: { gameSystemId: true },
+      });
+      if (campaign && campaign.gameSystemId !== gameSystemId) {
+        throw new BadRequestException(
+          'gameSystemId must match the game system of the campaign',
+        );
+      }
+      return;
+    }
+    const gameSystem = await tx.gameSystem.findUnique({
+      where: { id: gameSystemId },
+      select: { id: true },
+    });
+    if (!gameSystem) {
+      throw new NotFoundException({
+        message: `Game System with id ${gameSystemId} not found`,
+        code: 'GAME_SYSTEM_NOT_FOUND',
+      });
+    }
+  }
+
   // Créneau et réservations relus sous verrou du lieu : une réservation
   // concurrente ne peut pas prendre la même plage entre nos vérifications.
+  // `excludeSessionId` : la séance déplacée ne se bloque pas elle-même.
   private async assertLocationBookable(
     tx: Prisma.TransactionClient,
     locationId: string,
     range: TimeRange,
+    excludeSessionId?: string,
   ): Promise<void> {
     if (!(await lockLocation(tx, locationId))) {
       throw new NotFoundException({
@@ -254,6 +442,7 @@ export class SessionsService {
         locationId,
         status: { not: SessionStatus.CANCELLED },
         ...overlapsWhere(range),
+        ...(excludeSessionId && { id: { not: excludeSessionId } }),
       },
       select: { id: true },
     });

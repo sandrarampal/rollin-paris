@@ -9,6 +9,8 @@ describe('SessionsController', () => {
     create: jest.Mock;
     findAll: jest.Mock;
     findOne: jest.Mock;
+    update: jest.Mock;
+    cancel: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -16,6 +18,8 @@ describe('SessionsController', () => {
       create: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
+      update: jest.fn(),
+      cancel: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -51,5 +55,28 @@ describe('SessionsController', () => {
       id: 'session-1',
     });
     expect(sessionsService.findOne).toHaveBeenCalledWith('session-1', 'user-1');
+  });
+
+  it('update delegates to SessionsService.update with the current user', async () => {
+    const dto = { title: 'Nouveau titre' };
+    sessionsService.update.mockResolvedValue({ id: 'session-1' });
+
+    await expect(controller.update('session-1', dto, 'gm-1')).resolves.toEqual({
+      id: 'session-1',
+    });
+    expect(sessionsService.update).toHaveBeenCalledWith(
+      'session-1',
+      dto,
+      'gm-1',
+    );
+  });
+
+  it('cancel delegates to SessionsService.cancel with the current user', async () => {
+    sessionsService.cancel.mockResolvedValue({ id: 'session-1' });
+
+    await expect(controller.cancel('session-1', 'gm-1')).resolves.toEqual({
+      id: 'session-1',
+    });
+    expect(sessionsService.cancel).toHaveBeenCalledWith('session-1', 'gm-1');
   });
 });
