@@ -21,6 +21,13 @@ const applicantSelect = {
   applicant: { select: { id: true, pseudo: true, avatarUrl: true } },
 };
 
+// Levée au contrôle du statut et quand un update concurrent passe avant (P2025)
+const alreadyDecidedError = () =>
+  new ConflictException({
+    message: 'This application has already been decided',
+    code: 'ALREADY_DECIDED',
+  });
+
 @Injectable()
 export class CampaignApplicationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -118,7 +125,7 @@ export class CampaignApplicationsService {
     }
 
     if (application.status !== ApplicationStatus.PENDING) {
-      throw new ConflictException('This application has already been decided');
+      throw alreadyDecidedError();
     }
 
     const update = this.prisma.campaignApplication.update({
@@ -146,7 +153,10 @@ export class CampaignApplicationsService {
         },
       });
       if (players >= maxPlayers) {
-        throw new ConflictException('This campaign is already full');
+        throw new ConflictException({
+          message: 'This campaign is already full',
+          code: 'CAMPAIGN_FULL',
+        });
       }
     }
 
@@ -168,11 +178,14 @@ export class CampaignApplicationsService {
 
   private toDecisionError(error: unknown) {
     if (isRecordNotFoundError(error)) {
-      return new ConflictException('This application has already been decided');
+      return alreadyDecidedError();
     }
     // Le candidat est déjà membre : la contrainte unique de membership tranche
     if (isUniqueConstraintError(error)) {
-      return new ConflictException('The applicant is already a member');
+      return new ConflictException({
+        message: 'The applicant is already a member',
+        code: 'ALREADY_MEMBER',
+      });
     }
     return error;
   }

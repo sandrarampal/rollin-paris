@@ -1,12 +1,16 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const ACCESS_TOKEN_KEY = "accessToken";
 
+// Codes métier renvoyés par le back dans le corps des erreurs 409
+export type ApiErrorCode =
+  "ALREADY_APPLIED" | "ALREADY_MEMBER" | "ALREADY_DECIDED" | "CAMPAIGN_FULL";
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     // Code métier stable renvoyé par le back, à préférer au texte du message
-    public readonly code?: string,
+    public readonly code?: ApiErrorCode,
   ) {
     super(message);
     this.name = "ApiError";
@@ -60,7 +64,9 @@ export async function apiFetch<T>(
 
     const body = await res
       .json()
-      .then((json: { message?: string | string[]; code?: string }) => json)
+      .then(
+        (json: { message?: string | string[]; code?: ApiErrorCode }) => json,
+      )
       .catch(() => undefined);
     const message = Array.isArray(body?.message)
       ? body.message.join(", ")

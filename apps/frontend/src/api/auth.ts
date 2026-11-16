@@ -13,9 +13,7 @@ export interface RegisterPayload {
   avatarUrl?: string;
 }
 
-export async function login(
-  payload: LoginPayload,
-): Promise<AuthTokenResponse> {
+export async function login(payload: LoginPayload): Promise<AuthTokenResponse> {
   const response = await apiFetch<AuthTokenResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),

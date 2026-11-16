@@ -6,7 +6,7 @@ import { campaignApi, type Campaign } from "@/api";
 import Button from "@/components/Button";
 import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
 import Textarea from "@/components/Textarea";
-import { getApplicationErrorMessage } from "@/components/applicationError";
+import { getApplicationErrorMessage } from "@/errors/applicationError";
 
 type TCampaignApplication = {
   campaign: Campaign;

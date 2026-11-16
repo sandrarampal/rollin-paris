@@ -3,6 +3,7 @@
 import { ApiError } from "@/api";
 import BackLink from "@/components/BackLink";
 import CampaignApplication from "@/components/CampaignApplication";
+import CampaignApplicationsManager from "@/components/CampaignApplicationsManager";
 import CampaignDescription from "@/components/CampaignDescription";
 import CampaignDetailHeader from "@/components/CampaignDetailHeader";
 import CampaignDetailInfos from "@/components/CampaignDetailInfos";
@@ -41,11 +42,12 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
             <CampaignDetailHeader campaign={campaign} />
             <CampaignDetailInfos campaign={campaign} />
             <CampaignDescription description={campaign.description} />
-            {campaign.status === "OPEN" &&
-              user &&
-              user.id !== campaign.gameMasterId && (
-                <CampaignApplication campaign={campaign} />
-              )}
+            {user?.id === campaign.gameMasterId ? (
+              <CampaignApplicationsManager campaignId={campaign.id} />
+            ) : (
+              campaign.status === "OPEN" &&
+              user && <CampaignApplication campaign={campaign} />
+            )}
           </article>
         )
       )}

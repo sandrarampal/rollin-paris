@@ -36,6 +36,16 @@ export interface CampaignApplication {
   applicantId: string;
 }
 
+export type ApplicationDecision = Exclude<
+  CampaignApplication["status"],
+  "PENDING"
+>;
+
+// Renvoyée par la liste et la décision du MJ (pas par la création)
+export interface CampaignApplicationWithApplicant extends CampaignApplication {
+  applicant: { id: string; pseudo: string; avatarUrl: string | null };
+}
+
 export interface GameSystem {
   id: string;
   name: string;
