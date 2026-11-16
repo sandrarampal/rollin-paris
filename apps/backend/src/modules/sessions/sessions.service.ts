@@ -39,10 +39,13 @@ const SESSION_SUMMARY_INCLUDE = {
 } satisfies Prisma.SessionInclude;
 
 // Participants actifs (pour les places) + la ligne de l'utilisateur, même s'il
-// a décliné ou annulé (pour lui afficher son statut)
-const participantsFor = (userId: string) =>
+// a décliné ou annulé (pour lui afficher son statut), + d'éventuelles lignes en plus
+const participantsFor = (
+  userId: string,
+  ...extra: Prisma.SessionParticipantWhereInput[]
+) =>
   ({
-    where: { OR: [ACTIVE_PARTICIPATION, { userId }] },
+    where: { OR: [ACTIVE_PARTICIPATION, { userId }, ...extra] },
     orderBy: { joinedAt: 'asc' },
   }) satisfies Prisma.Session$participantsArgs;
 
@@ -60,6 +63,27 @@ const STATUS_TRANSITIONS: Record<SessionStatus, readonly SessionStatus[]> = {
   [SessionStatus.PUBLISHED]: [SessionStatus.CANCELLED],
   [SessionStatus.CANCELLED]: [],
   [SessionStatus.COMPLETED]: [],
+};
+
+const assertTransition = (from: SessionStatus, to: SessionStatus) => {
+  if (from !== to && !STATUS_TRANSITIONS[from].includes(to)) {
+    throw new ConflictException({
+      message: `A ${from.toLowerCase()} session cannot become ${to.toLowerCase()}`,
+      code: 'INVALID_STATUS_TRANSITION',
+    });
+  }
+};
+
+// Une séance de campagne joue toujours le système de la campagne
+const assertCampaignGameSystem = (
+  gameSystemId: string,
+  campaignGameSystemId: string,
+) => {
+  if (gameSystemId !== campaignGameSystemId) {
+    throw new BadRequestException(
+      'gameSystemId must match the game system of the campaign',
+    );
+  }
 };
 
 const assertValidRange = ({ startsAt, endsAt }: TimeRange) => {
@@ -159,7 +183,11 @@ export class SessionsService {
           },
         },
         participants: {
-          ...participantsFor(userId),
+          // En plus : les joueurs retirés, que seul le MJ voit pour les réintégrer
+          ...participantsFor(userId, {
+            status: ParticipationStatus.REMOVED,
+            session: { gameMasterId: userId },
+          }),
           select: {
             userId: true,
             role: true,
@@ -176,12 +204,17 @@ export class SessionsService {
     }
 
     const { participants, ...rest } = session;
+    const isGameMaster = session.gameMasterId === userId;
     return {
       ...rest,
       seats: seatsOf(session.maxPlayers, participants),
       myParticipation: participationOf(participants, userId),
       participants: participants
-        .filter(isActive)
+        .filter(
+          (p) =>
+            isActive(p) ||
+            (isGameMaster && p.status === ParticipationStatus.REMOVED),
+        )
         .map(({ role, status, user }) => ({ role, status, user })),
     };
   }
@@ -248,16 +281,7 @@ export class SessionsService {
     return this.prisma.$transaction(async (tx) => {
       const current = await this.lockModifiable(tx, id, userId);
 
-      const status = dto.status ?? current.status;
-      if (
-        status !== current.status &&
-        !STATUS_TRANSITIONS[current.status].includes(status)
-      ) {
-        throw new ConflictException({
-          message: `A ${current.status.toLowerCase()} session cannot become ${status.toLowerCase()}`,
-          code: 'INVALID_STATUS_TRANSITION',
-        });
-      }
+      assertTransition(current.status, dto.status ?? current.status);
 
       const range: TimeRange = {
         startsAt: dto.startsAt ?? current.startsAt,
@@ -309,7 +333,8 @@ export class SessionsService {
   // (en attente ou confirmées) sont annulées ; le MJ garde la sienne.
   async cancel(id: string, userId: string) {
     return this.prisma.$transaction(async (tx) => {
-      await this.lockModifiable(tx, id, userId);
+      const current = await this.lockModifiable(tx, id, userId);
+      assertTransition(current.status, SessionStatus.CANCELLED);
 
       await tx.sessionParticipant.updateMany({
         where: {
@@ -340,9 +365,6 @@ export class SessionsService {
         where,
         select,
       });
-      if (!existing) {
-        await this.assertCanJoin(tx, session, userId, dto.status);
-      }
       // Retiré par le MJ : le joueur ne peut pas revenir de lui-même
       if (existing?.status === ParticipationStatus.REMOVED) {
         throw new ForbiddenException({
@@ -354,6 +376,15 @@ export class SessionsService {
       // Même réponse qu'avant (double clic) : rien à faire
       if (existing?.status === dto.status) {
         return existing;
+      }
+
+      // Séance de campagne : l'appartenance est revérifiée à chaque confirmation,
+      // un joueur invité puis sorti de la campagne ne peut plus prendre de place
+      if (
+        !existing ||
+        (session.campaignId && dto.status === ParticipationStatus.CONFIRMED)
+      ) {
+        await this.assertCanJoin(tx, session, userId, dto.status);
       }
 
       if (
@@ -496,8 +527,8 @@ export class SessionsService {
     return session;
   }
 
-  // Sans participation existante : seul un joueur de la campagne peut répondre
-  // à une séance de campagne, et on ne décline pas un one-shot qu'on n'a pas rejoint
+  // Seul un joueur de la campagne peut rejoindre une séance de campagne, et on
+  // ne décline pas un one-shot qu'on n'a pas rejoint
   private async assertCanJoin(
     tx: Prisma.TransactionClient,
     session: { campaignId: string | null },
@@ -527,14 +558,21 @@ export class SessionsService {
     }
   }
 
+  private countConfirmedPlayers(
+    tx: Prisma.TransactionClient,
+    sessionId: string,
+  ) {
+    return tx.sessionParticipant.count({
+      where: confirmedPlayersOf(sessionId),
+    });
+  }
+
   private async assertSeatAvailable(
     tx: Prisma.TransactionClient,
     sessionId: string,
     maxPlayers: number,
   ) {
-    const confirmed = await tx.sessionParticipant.count({
-      where: confirmedPlayersOf(sessionId),
-    });
+    const confirmed = await this.countConfirmedPlayers(tx, sessionId);
     if (confirmed >= maxPlayers) {
       throw new ConflictException({
         message: 'The session is full',
@@ -594,9 +632,7 @@ export class SessionsService {
     sessionId: string,
     maxPlayers: number,
   ) {
-    const confirmed = await tx.sessionParticipant.count({
-      where: confirmedPlayersOf(sessionId),
-    });
+    const confirmed = await this.countConfirmedPlayers(tx, sessionId);
     if (confirmed > maxPlayers) {
       throw new ConflictException({
         message: `The session already has ${confirmed} confirmed players`,
@@ -616,14 +652,20 @@ export class SessionsService {
         where: { id: session.campaignId },
         select: { gameSystemId: true },
       });
-      if (campaign && campaign.gameSystemId !== gameSystemId) {
-        throw new BadRequestException(
-          'gameSystemId must match the game system of the campaign',
-        );
+      if (campaign) {
+        assertCampaignGameSystem(gameSystemId, campaign.gameSystemId);
       }
       return;
     }
-    const gameSystem = await tx.gameSystem.findUnique({
+    await this.assertGameSystemExists(tx, gameSystemId);
+  }
+
+  // `db` : le client hors transaction ou celui d'une transaction en cours
+  private async assertGameSystemExists(
+    db: Prisma.TransactionClient,
+    gameSystemId: string,
+  ) {
+    const gameSystem = await db.gameSystem.findUnique({
       where: { id: gameSystemId },
       select: { id: true },
     });
@@ -696,16 +738,7 @@ export class SessionsService {
           'gameSystemId is required for a one-shot',
         );
       }
-      const gameSystem = await this.prisma.gameSystem.findUnique({
-        where: { id: gameSystemId },
-        select: { id: true },
-      });
-      if (!gameSystem) {
-        throw new NotFoundException({
-          message: `Game System with id ${gameSystemId} not found`,
-          code: 'GAME_SYSTEM_NOT_FOUND',
-        });
-      }
+      await this.assertGameSystemExists(this.prisma, gameSystemId);
       return { gameSystemId, maxPlayers: dto.maxPlayers };
     }
 
@@ -724,10 +757,8 @@ export class SessionsService {
         'Only the game master of the campaign can schedule its sessions',
       );
     }
-    if (dto.gameSystemId && dto.gameSystemId !== campaign.gameSystemId) {
-      throw new BadRequestException(
-        'gameSystemId must match the game system of the campaign',
-      );
+    if (dto.gameSystemId) {
+      assertCampaignGameSystem(dto.gameSystemId, campaign.gameSystemId);
     }
     return {
       gameSystemId: campaign.gameSystemId,

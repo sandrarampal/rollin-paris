@@ -108,24 +108,55 @@ describe('LocationsService', () => {
       prisma.session.findMany.mockResolvedValue([]);
     });
 
-    it('queries slots and non-cancelled sessions overlapping the period', async () => {
+    it('queries the slots overlapping the period', async () => {
       await service.findAvailabilities(location.id, { from, to });
 
-      const overlapping = { startsAt: { lt: to }, endsAt: { gt: from } };
       expect(prisma.locationAvailability.findMany).toHaveBeenCalledWith({
-        where: { locationId: location.id, ...overlapping },
+        where: {
+          locationId: location.id,
+          startsAt: { lt: to },
+          endsAt: { gt: from },
+        },
         select: { id: true, startsAt: true, endsAt: true },
         orderBy: { startsAt: 'asc' },
       });
+    });
+
+    it('skips the sessions query when no slot is found', async () => {
+      await expect(
+        service.findAvailabilities(location.id, { from, to }),
+      ).resolves.toEqual([]);
+      expect(prisma.session.findMany).not.toHaveBeenCalled();
+    });
+
+    it('queries non-cancelled sessions over the span of the slots, not only the period', async () => {
+      // Créneau à cheval sur le début de la période
+      prisma.locationAvailability.findMany.mockResolvedValue([
+        slot('2026-11-19T18:00:00Z', '2026-11-20T01:00:00Z', 'night'),
+        slot('2026-11-22T13:00:00Z', '2026-11-22T17:00:00Z', 'afternoon'),
+      ]);
+      const beforePeriod = booking(
+        '2026-11-19T18:00:00Z',
+        '2026-11-19T20:00:00Z',
+      );
+      prisma.session.findMany.mockResolvedValue([beforePeriod]);
+
+      const result = await service.findAvailabilities(location.id, {
+        from,
+        to,
+      });
+
       expect(prisma.session.findMany).toHaveBeenCalledWith({
         where: {
           locationId: location.id,
           status: { not: SessionStatus.CANCELLED },
-          ...overlapping,
+          startsAt: { lt: new Date('2026-11-22T17:00:00Z') },
+          endsAt: { gt: new Date('2026-11-19T18:00:00Z') },
         },
         select: { startsAt: true, endsAt: true },
         orderBy: { startsAt: 'asc' },
       });
+      expect(result[0].bookings).toEqual([beforePeriod]);
     });
 
     it('attaches to each slot only the bookings overlapping it', async () => {

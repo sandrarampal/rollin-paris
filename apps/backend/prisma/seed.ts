@@ -178,15 +178,25 @@ function parisDateTime(from: Date, dayOffset: number, time: string): Date {
     hours,
     minutes,
   );
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Europe/Paris',
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-  }).formatToParts(new Date(wallClockAsUtc));
+  // The offset is first measured at the wall-clock time read as UTC, then again
+  // at the resulting instant: the two differ when a DST change falls between.
+  const firstGuess = wallClockAsUtc - parisOffsetAt(wallClockAsUtc);
+  return new Date(wallClockAsUtc - parisOffsetAt(firstGuess));
+}
+
+const parisFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Paris',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+});
+
+// Paris offset from UTC (ms) at the given instant.
+function parisOffsetAt(instant: number): number {
+  const parts = parisFormat.formatToParts(new Date(instant));
   const part = (type: string) =>
     Number(parts.find((p) => p.type === type)!.value);
   const parisAsUtc = Date.UTC(
@@ -196,8 +206,7 @@ function parisDateTime(from: Date, dayOffset: number, time: string): Date {
     part('hour'),
     part('minute'),
   );
-  // Paris offset at that moment = parisAsUtc - wallClockAsUtc.
-  return new Date(wallClockAsUtc - (parisAsUtc - wallClockAsUtc));
+  return parisAsUtc - Math.floor(instant / 60000) * 60000;
 }
 
 // Each player belongs to the campaign; stats follow the campaign's game system.

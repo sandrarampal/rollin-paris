@@ -569,6 +569,77 @@ describe('SessionsService', () => {
       });
     });
 
+    it('also loads the removed players, for the game master only', async () => {
+      prisma.session.findFirst.mockResolvedValue(null);
+
+      await service.findOne('session-1', userId).catch(() => undefined);
+
+      const args = prisma.session.findFirst.mock.calls[0] as [
+        { include: { participants: { where: object } } },
+      ];
+      expect(args[0].include.participants.where).toEqual({
+        OR: [
+          {
+            status: {
+              in: [ParticipationStatus.PENDING, ParticipationStatus.CONFIRMED],
+            },
+          },
+          { userId },
+          {
+            status: ParticipationStatus.REMOVED,
+            session: { gameMasterId: userId },
+          },
+        ],
+      });
+    });
+
+    it('lists the removed players to the game master so they can be reinstated', async () => {
+      const removed = {
+        userId: 'player-2',
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.REMOVED,
+        user: user('player-2'),
+      };
+      prisma.session.findFirst.mockResolvedValue({
+        id: 'session-1',
+        gameMasterId: userId,
+        maxPlayers: 4,
+        participants: [removed],
+      });
+
+      const session = await service.findOne('session-1', userId);
+
+      expect(session.participants).toEqual([
+        {
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.REMOVED,
+          user: user('player-2'),
+        },
+      ]);
+      expect(session.seats.remaining).toBe(4);
+    });
+
+    it('hides a removed player from the list shown to that player', async () => {
+      prisma.session.findFirst.mockResolvedValue({
+        id: 'session-1',
+        gameMasterId: 'gm-1',
+        maxPlayers: null,
+        participants: [
+          {
+            userId,
+            role: SessionParticipantRole.PLAYER,
+            status: ParticipationStatus.REMOVED,
+            user: user(userId),
+          },
+        ],
+      });
+
+      const session = await service.findOne('session-1', userId);
+
+      expect(session.participants).toEqual([]);
+      expect(session.myParticipation?.status).toBe(ParticipationStatus.REMOVED);
+    });
+
     it('throws NotFoundException for a missing session or a draft of another GM', async () => {
       prisma.session.findFirst.mockResolvedValue(null);
 
@@ -1008,6 +1079,32 @@ describe('SessionsService', () => {
           response: { code: 'NOT_A_CAMPAIGN_PLAYER' },
         });
         expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+      });
+
+      it('forbids an invited player who left the campaign from confirming', async () => {
+        prisma.sessionParticipant.findUnique.mockResolvedValue({
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.PENDING,
+        });
+
+        await expect(
+          service.respond(sessionId, confirm, playerId),
+        ).rejects.toMatchObject({
+          response: { code: 'NOT_A_CAMPAIGN_PLAYER' },
+        });
+        expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+      });
+
+      it('lets an invited player who left the campaign decline', async () => {
+        prisma.sessionParticipant.findUnique.mockResolvedValue({
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.PENDING,
+        });
+
+        await service.respond(sessionId, decline, playerId);
+
+        expect(prisma.campaignMembership.findFirst).not.toHaveBeenCalled();
+        expect(prisma.sessionParticipant.upsert).toHaveBeenCalled();
       });
     });
 

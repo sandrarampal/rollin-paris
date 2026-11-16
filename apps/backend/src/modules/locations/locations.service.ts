@@ -72,23 +72,28 @@ export class LocationsService {
       throw new NotFoundException(`Location with id ${id} not found`);
     }
 
-    const overlapping = overlapsWhere(period);
-    const [slots, sessions] = await Promise.all([
-      this.prisma.locationAvailability.findMany({
-        where: { locationId: id, ...overlapping },
-        select: { id: true, startsAt: true, endsAt: true },
-        orderBy: { startsAt: 'asc' },
-      }),
-      this.prisma.session.findMany({
-        where: {
-          locationId: id,
-          status: { not: SessionStatus.CANCELLED },
-          ...overlapping,
-        },
-        select: { startsAt: true, endsAt: true },
-        orderBy: { startsAt: 'asc' },
-      }),
-    ]);
+    const slots = await this.prisma.locationAvailability.findMany({
+      where: { locationId: id, ...overlapsWhere(period) },
+      select: { id: true, startsAt: true, endsAt: true },
+      orderBy: { startsAt: 'asc' },
+    });
+    if (slots.length === 0) return [];
+
+    // Un créneau peut déborder de la période : les réservations sont cherchées
+    // sur l'étendue des créneaux trouvés, pas seulement sur la période
+    const span: TimeRange = {
+      startsAt: slots[0].startsAt,
+      endsAt: new Date(Math.max(...slots.map((s) => s.endsAt.getTime()))),
+    };
+    const sessions = await this.prisma.session.findMany({
+      where: {
+        locationId: id,
+        status: { not: SessionStatus.CANCELLED },
+        ...overlapsWhere(span),
+      },
+      select: { startsAt: true, endsAt: true },
+      orderBy: { startsAt: 'asc' },
+    });
 
     return slots.map((slot) => ({
       ...slot,
