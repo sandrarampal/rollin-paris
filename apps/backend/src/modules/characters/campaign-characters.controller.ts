@@ -1,7 +1,7 @@
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CharactersService } from './characters.service';
-import { CurrentUser } from '../modules/auth/decorators/current-user.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 // Routes imbriquées sous une campagne, la logique reste dans CharactersService
 @ApiTags('characters')

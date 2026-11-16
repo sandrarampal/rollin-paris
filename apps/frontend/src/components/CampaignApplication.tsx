@@ -1,9 +1,10 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { campaignApi, type Campaign } from "@/api";
 import Button from "@/components/Button";
+import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
 import Textarea from "@/components/Textarea";
 import { getApplicationErrorMessage } from "@/components/applicationError";
 
@@ -11,18 +12,19 @@ type TCampaignApplication = {
   campaign: Campaign;
 };
 
-// Bouton d'inscription + modale de candidature (inspirée de modal-reservation)
 export default function CampaignApplication({
   campaign,
 }: TCampaignApplication) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // shortcut: perdu au rechargement (aucune route ne dit si on a déjà candidaté), le back renvoie alors 409
   const [isSent, setIsSent] = useState(false);
 
-  const close = () => dialogRef.current?.close();
+  const close = () => {
+    setIsOpen(false);
+    setError(null);
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,27 +61,17 @@ export default function CampaignApplication({
       <Button
         content="S'inscrire à la campagne"
         variant="gold"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={() => setIsOpen(true)}
       />
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="application-title"
-        onClose={() => setError(null)}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-sm border border-border-strong bg-surface text-foreground backdrop:bg-black/70"
+      <Modal
+        open={isOpen}
+        onClose={close}
+        title="Candidature"
+        subtitle={campaign.name}
       >
         <form onSubmit={handleSubmit} noValidate>
-          <header className="flex flex-col gap-1 border-b border-border p-4">
-            <h2
-              id="application-title"
-              className="font-display text-h1 font-bold text-gold"
-            >
-              Candidature
-            </h2>
-            <p className="text-body">{campaign.name}</p>
-          </header>
-
-          <div className="flex flex-col gap-4 p-4">
+          <ModalBody>
             <Textarea
               label="Message au MJ (optionnel)"
               name="message"
@@ -94,9 +86,9 @@ export default function CampaignApplication({
                 {error}
               </p>
             )}
-          </div>
+          </ModalBody>
 
-          <footer className="grid grid-cols-2 gap-3 border-t border-border p-4">
+          <ModalFooter>
             <Button
               content="Annuler"
               variant="dark"
@@ -109,9 +101,9 @@ export default function CampaignApplication({
               type="submit"
               disabled={isSubmitting}
             />
-          </footer>
+          </ModalFooter>
         </form>
-      </dialog>
+      </Modal>
     </div>
   );
 }
