@@ -85,4 +85,14 @@ export class SessionsController {
   ) {
     return this.sessionsService.removeParticipant(id, playerId, userId);
   }
+
+  @Post(':id/participants/:playerId/reinstate')
+  @HttpCode(200)
+  reinstateParticipant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('playerId', ParseUUIDPipe) playerId: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.reinstateParticipant(id, playerId, userId);
+  }
 }

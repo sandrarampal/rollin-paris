@@ -410,6 +410,35 @@ export class SessionsService {
     });
   }
 
+  // Réintégration par le MJ d'un joueur retiré : il repasse en attente et doit
+  // reconfirmer, la limite de places étant alors vérifiée (voir respond).
+  async reinstateParticipant(id: string, playerId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockModifiable(tx, id, userId);
+
+      const { count } = await tx.sessionParticipant.updateMany({
+        where: {
+          sessionId: id,
+          userId: playerId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.REMOVED,
+        },
+        data: { status: ParticipationStatus.PENDING },
+      });
+      if (count === 0) {
+        throw new NotFoundException({
+          message: `No removed player with id ${playerId} in this session`,
+          code: 'REMOVED_PARTICIPANT_NOT_FOUND',
+        });
+      }
+
+      return {
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.PENDING,
+      };
+    });
+  }
+
   // Verrouille la séance et vérifie qu'un joueur peut encore y répondre.
   // Places et statut relus sous verrou : deux confirmations simultanées pour
   // la dernière place, ou une baisse de maxPlayers, ne peuvent pas la dépasser

@@ -14,6 +14,7 @@ describe('SessionsController', () => {
     cancel: jest.Mock;
     respond: jest.Mock;
     removeParticipant: jest.Mock;
+    reinstateParticipant: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -25,6 +26,7 @@ describe('SessionsController', () => {
       cancel: jest.fn(),
       respond: jest.fn(),
       removeParticipant: jest.fn(),
+      reinstateParticipant: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -105,6 +107,20 @@ describe('SessionsController', () => {
     await controller.removeParticipant('session-1', 'player-1', 'gm-1');
 
     expect(sessionsService.removeParticipant).toHaveBeenCalledWith(
+      'session-1',
+      'player-1',
+      'gm-1',
+    );
+  });
+
+  it('reinstateParticipant delegates to SessionsService.reinstateParticipant', async () => {
+    const participation = { role: 'PLAYER', status: 'PENDING' };
+    sessionsService.reinstateParticipant.mockResolvedValue(participation);
+
+    await expect(
+      controller.reinstateParticipant('session-1', 'player-1', 'gm-1'),
+    ).resolves.toBe(participation);
+    expect(sessionsService.reinstateParticipant).toHaveBeenCalledWith(
       'session-1',
       'player-1',
       'gm-1',
