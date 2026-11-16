@@ -343,6 +343,13 @@ export class SessionsService {
       if (!existing) {
         await this.assertCanJoin(tx, session, userId, dto.status);
       }
+      // Retiré par le MJ : le joueur ne peut pas revenir de lui-même
+      if (existing?.status === ParticipationStatus.REMOVED) {
+        throw new ForbiddenException({
+          message: 'You have been removed from this session',
+          code: 'REMOVED_FROM_SESSION',
+        });
+      }
 
       // Même réponse qu'avant (double clic) : rien à faire
       if (existing?.status === dto.status) {
@@ -367,6 +374,39 @@ export class SessionsService {
         update: { status: dto.status },
         select,
       });
+    });
+  }
+
+  // Retrait d'un joueur actif par le MJ : sa participation passe à REMOVED, ce
+  // qui libère sa place et l'empêche de revenir (voir respond).
+  async removeParticipant(id: string, playerId: string, userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockModifiable(tx, id, userId);
+
+      if (playerId === userId) {
+        throw new ConflictException({
+          message: 'The game master always takes part in the session',
+          code: 'GAME_MASTER_PARTICIPATION',
+        });
+      }
+
+      // updateMany + count : un retrait concurrent (double clic) donne un 404
+      // au lieu d'une erreur Prisma
+      const { count } = await tx.sessionParticipant.updateMany({
+        where: {
+          sessionId: id,
+          userId: playerId,
+          role: SessionParticipantRole.PLAYER,
+          ...ACTIVE_PARTICIPATION,
+        },
+        data: { status: ParticipationStatus.REMOVED },
+      });
+      if (count === 0) {
+        throw new NotFoundException({
+          message: `Player with id ${playerId} not found in this session`,
+          code: 'PARTICIPANT_NOT_FOUND',
+        });
+      }
     });
   }
 

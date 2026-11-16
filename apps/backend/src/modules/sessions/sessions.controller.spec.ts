@@ -13,6 +13,7 @@ describe('SessionsController', () => {
     update: jest.Mock;
     cancel: jest.Mock;
     respond: jest.Mock;
+    removeParticipant: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -23,6 +24,7 @@ describe('SessionsController', () => {
       update: jest.fn(),
       cancel: jest.fn(),
       respond: jest.fn(),
+      removeParticipant: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -94,6 +96,18 @@ describe('SessionsController', () => {
       'session-1',
       dto,
       'player-1',
+    );
+  });
+
+  it('removeParticipant delegates to SessionsService.removeParticipant', async () => {
+    sessionsService.removeParticipant.mockResolvedValue(undefined);
+
+    await controller.removeParticipant('session-1', 'player-1', 'gm-1');
+
+    expect(sessionsService.removeParticipant).toHaveBeenCalledWith(
+      'session-1',
+      'player-1',
+      'gm-1',
     );
   });
 });

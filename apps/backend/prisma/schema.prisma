@@ -261,6 +261,8 @@ enum ParticipationStatus {
   CONFIRMED
   DECLINED
   CANCELLED
+  // Retiré par le MJ : le joueur ne peut plus revenir de lui-même
+  REMOVED
 }
 
 model SessionParticipant {

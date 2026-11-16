@@ -18,6 +18,7 @@ describe('RespondParticipationDto', () => {
   it.each([
     ParticipationStatus.PENDING,
     ParticipationStatus.CANCELLED,
+    ParticipationStatus.REMOVED,
     undefined,
   ])('rejects %p', (status) => {
     expect(isValid(status)).toBe(false);

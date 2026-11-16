@@ -1007,6 +1007,18 @@ describe('SessionsService', () => {
       });
     });
 
+    it('forbids a removed player from coming back', async () => {
+      prisma.sessionParticipant.findUnique.mockResolvedValue({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.REMOVED,
+      });
+
+      await expect(
+        service.respond(sessionId, confirm, playerId),
+      ).rejects.toMatchObject({ response: { code: 'REMOVED_FROM_SESSION' } });
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+    });
+
     it('rejects the game master', async () => {
       await expect(
         service.respond(sessionId, decline, gameMasterId),
@@ -1042,6 +1054,89 @@ describe('SessionsService', () => {
 
       await expect(
         service.respond(sessionId, confirm, playerId),
+      ).rejects.toMatchObject({
+        response: { code: 'SESSION_ALREADY_STARTED' },
+      });
+    });
+  });
+
+  describe('removeParticipant', () => {
+    const sessionId = 'session-1';
+    const playerId = 'player-1';
+    const published = {
+      status: SessionStatus.PUBLISHED,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: null,
+      maxPlayers: null,
+    };
+    const locked = (session: object) => {
+      prisma.$queryRaw.mockReset();
+      prisma.$queryRaw.mockResolvedValueOnce([session]);
+    };
+
+    beforeEach(() => {
+      locked(published);
+      prisma.sessionParticipant.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('cancels the participation of the player', async () => {
+      await expect(
+        service.removeParticipant(sessionId, playerId, gameMasterId),
+      ).resolves.toBeUndefined();
+
+      expect(prisma.sessionParticipant.updateMany).toHaveBeenCalledWith({
+        where: {
+          sessionId,
+          userId: playerId,
+          role: SessionParticipantRole.PLAYER,
+          status: {
+            in: [ParticipationStatus.PENDING, ParticipationStatus.CONFIRMED],
+          },
+        },
+        data: { status: ParticipationStatus.REMOVED },
+      });
+    });
+
+    it('throws PARTICIPANT_NOT_FOUND when the user is not an active player', async () => {
+      prisma.sessionParticipant.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.removeParticipant(sessionId, playerId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'PARTICIPANT_NOT_FOUND' } });
+    });
+
+    it('rejects removing the game master', async () => {
+      await expect(
+        service.removeParticipant(sessionId, gameMasterId, gameMasterId),
+      ).rejects.toMatchObject({
+        response: { code: 'GAME_MASTER_PARTICIPATION' },
+      });
+      expect(prisma.sessionParticipant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('forbids a user who is not the game master', async () => {
+      await expect(
+        service.removeParticipant(sessionId, playerId, 'someone-else'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.sessionParticipant.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a cancelled session', async () => {
+      locked({ ...published, status: SessionStatus.CANCELLED });
+
+      await expect(
+        service.removeParticipant(sessionId, playerId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'SESSION_CLOSED' } });
+    });
+
+    it('rejects a session that has started', async () => {
+      locked({ ...published, startsAt: new Date('2020-01-10T18:00:00.000Z') });
+
+      await expect(
+        service.removeParticipant(sessionId, playerId, gameMasterId),
       ).rejects.toMatchObject({
         response: { code: 'SESSION_ALREADY_STARTED' },
       });

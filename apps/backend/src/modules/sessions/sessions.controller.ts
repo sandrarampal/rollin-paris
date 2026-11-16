@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -73,5 +74,15 @@ export class SessionsController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.sessionsService.respond(id, respondParticipationDto, userId);
+  }
+
+  @Delete(':id/participants/:playerId')
+  @HttpCode(204)
+  removeParticipant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('playerId', ParseUUIDPipe) playerId: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.removeParticipant(id, playerId, userId);
   }
 }
