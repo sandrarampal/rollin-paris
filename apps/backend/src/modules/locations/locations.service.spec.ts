@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
-import { LocationsService } from './locations.service';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { SessionStatus } from '@prisma/client';
+import { LocationsService, resolvePeriod } from './locations.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
 describe('LocationsService', () => {
@@ -10,6 +11,8 @@ describe('LocationsService', () => {
       findMany: jest.Mock;
       findUnique: jest.Mock;
     };
+    locationAvailability: { findMany: jest.Mock };
+    session: { findMany: jest.Mock };
   };
 
   const location = {
@@ -28,6 +31,8 @@ describe('LocationsService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
       },
+      locationAvailability: { findMany: jest.fn() },
+      session: { findMany: jest.fn() },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -81,6 +86,118 @@ describe('LocationsService', () => {
       await expect(service.findOne('missing')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+    });
+  });
+
+  describe('findAvailabilities', () => {
+    const from = new Date('2026-11-20T00:00:00.000Z');
+    const to = new Date('2026-11-27T00:00:00.000Z');
+    const slot = (startsAt: string, endsAt: string, id = 'slot-1') => ({
+      id,
+      startsAt: new Date(startsAt),
+      endsAt: new Date(endsAt),
+    });
+    const booking = (startsAt: string, endsAt: string) => ({
+      startsAt: new Date(startsAt),
+      endsAt: new Date(endsAt),
+    });
+
+    beforeEach(() => {
+      prisma.location.findUnique.mockResolvedValue({ id: location.id });
+      prisma.locationAvailability.findMany.mockResolvedValue([]);
+      prisma.session.findMany.mockResolvedValue([]);
+    });
+
+    it('queries slots and non-cancelled sessions overlapping the period', async () => {
+      await service.findAvailabilities(location.id, { from, to });
+
+      const overlapping = { startsAt: { lt: to }, endsAt: { gt: from } };
+      expect(prisma.locationAvailability.findMany).toHaveBeenCalledWith({
+        where: { locationId: location.id, ...overlapping },
+        select: { id: true, startsAt: true, endsAt: true },
+        orderBy: { startsAt: 'asc' },
+      });
+      expect(prisma.session.findMany).toHaveBeenCalledWith({
+        where: {
+          locationId: location.id,
+          status: { not: SessionStatus.CANCELLED },
+          ...overlapping,
+        },
+        select: { startsAt: true, endsAt: true },
+        orderBy: { startsAt: 'asc' },
+      });
+    });
+
+    it('attaches to each slot only the bookings overlapping it', async () => {
+      prisma.locationAvailability.findMany.mockResolvedValue([
+        slot('2026-11-21T18:00:00Z', '2026-11-21T22:00:00Z', 'evening'),
+        slot('2026-11-22T13:00:00Z', '2026-11-22T17:00:00Z', 'afternoon'),
+      ]);
+      const inEvening = booking('2026-11-21T18:00:00Z', '2026-11-21T20:00:00Z');
+      prisma.session.findMany.mockResolvedValue([
+        inEvening,
+        // Ends exactly when the afternoon slot starts: not an overlap.
+        booking('2026-11-22T11:00:00Z', '2026-11-22T13:00:00Z'),
+      ]);
+
+      const result = await service.findAvailabilities(location.id, {
+        from,
+        to,
+      });
+
+      expect(result.map((s) => [s.id, s.bookings])).toEqual([
+        ['evening', [inEvening]],
+        ['afternoon', []],
+      ]);
+    });
+
+    it('rejects a period where to is not after from', async () => {
+      await expect(
+        service.findAvailabilities(location.id, { from, to: from }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('rejects a period longer than 90 days', async () => {
+      await expect(
+        service.findAvailabilities(location.id, {
+          from,
+          to: new Date('2027-03-01T00:00:00.000Z'),
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.location.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the location does not exist', async () => {
+      prisma.location.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.findAvailabilities('missing', { from, to }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.locationAvailability.findMany).not.toHaveBeenCalled();
+    });
+  });
+  describe('resolvePeriod', () => {
+    const now = new Date('2026-11-20T00:00:00.000Z');
+
+    it('defaults to a 30-day period starting now', () => {
+      expect(resolvePeriod({}, now)).toEqual({
+        startsAt: now,
+        endsAt: new Date('2026-12-20T00:00:00.000Z'),
+      });
+    });
+
+    it('defaults the end to 30 days after a given from', () => {
+      const from = new Date('2027-01-01T00:00:00.000Z');
+
+      expect(resolvePeriod({ from }, now).endsAt).toEqual(
+        new Date('2027-01-31T00:00:00.000Z'),
+      );
+    });
+
+    it('accepts a period of exactly 90 days', () => {
+      const to = new Date('2027-02-18T00:00:00.000Z');
+
+      expect(resolvePeriod({ from: now, to }, now).endsAt).toEqual(to);
     });
   });
 });
