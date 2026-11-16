@@ -79,6 +79,8 @@ export class CampaignApplicationsService {
       });
     }
 
+    await this.assertNotFull(campaignId, campaign.maxPlayers);
+
     try {
       return await this.prisma.campaignApplication.create({
         data: {
@@ -143,22 +145,10 @@ export class CampaignApplicationsService {
       }
     }
 
-    // maxPlayers null ou 0 : pas de limite de places
-    const { maxPlayers } = application.campaign;
-    if (maxPlayers) {
-      const players = await this.prisma.campaignMembership.count({
-        where: {
-          campaignId: application.campaignId,
-          role: CampaignRole.PLAYER,
-        },
-      });
-      if (players >= maxPlayers) {
-        throw new ConflictException({
-          message: 'This campaign is already full',
-          code: 'CAMPAIGN_FULL',
-        });
-      }
-    }
+    await this.assertNotFull(
+      application.campaignId,
+      application.campaign.maxPlayers,
+    );
 
     try {
       const [accepted] = await this.prisma.$transaction([
@@ -173,6 +163,21 @@ export class CampaignApplicationsService {
       return accepted;
     } catch (error) {
       throw this.toDecisionError(error);
+    }
+  }
+
+  // maxPlayers null ou 0 : pas de limite de places
+  private async assertNotFull(campaignId: string, maxPlayers: number | null) {
+    if (!maxPlayers) return;
+
+    const players = await this.prisma.campaignMembership.count({
+      where: { campaignId, role: CampaignRole.PLAYER },
+    });
+    if (players >= maxPlayers) {
+      throw new ConflictException({
+        message: 'This campaign is already full',
+        code: 'CAMPAIGN_FULL',
+      });
     }
   }
 
@@ -193,7 +198,7 @@ export class CampaignApplicationsService {
   private async findCampaignOrThrow(campaignId: string) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
-      select: { status: true, gameMasterId: true },
+      select: { status: true, gameMasterId: true, maxPlayers: true },
     });
 
     if (!campaign) {

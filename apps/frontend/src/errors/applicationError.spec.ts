@@ -28,6 +28,10 @@ describe("getApplicationErrorMessage", () => {
       new ApiError(400, "message must be shorter"),
       "Données invalides : message must be shorter",
     ],
+    [
+      new ApiError(409, "This campaign is already full", "CAMPAIGN_FULL"),
+      "Cette campagne est complète.",
+    ],
     [new Error("network"), "L'envoi de la candidature a échoué."],
   ])("maps %p", (error, expected) => {
     expect(getApplicationErrorMessage(error)).toBe(expected);

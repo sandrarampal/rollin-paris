@@ -7,8 +7,10 @@ import CampaignApplicationsManager from "@/components/CampaignApplicationsManage
 import CampaignDescription from "@/components/CampaignDescription";
 import CampaignDetailHeader from "@/components/CampaignDetailHeader";
 import CampaignDetailInfos from "@/components/CampaignDetailInfos";
+import CampaignPlayers from "@/components/CampaignPlayers";
 import useAuth from "@/hook/useAuth";
 import useCampaign from "@/hook/useCampaign";
+import { getRemainingSeats } from "@/utils/campaignLabels";
 
 function getErrorMessage(error: Error): string {
   if (error instanceof ApiError) {
@@ -42,10 +44,12 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
             <CampaignDetailHeader campaign={campaign} />
             <CampaignDetailInfos campaign={campaign} />
             <CampaignDescription description={campaign.description} />
+            <CampaignPlayers campaign={campaign} />
             {user?.id === campaign.gameMasterId ? (
               <CampaignApplicationsManager campaignId={campaign.id} />
             ) : (
               campaign.status === "OPEN" &&
+              getRemainingSeats(campaign) !== 0 &&
               user && <CampaignApplication campaign={campaign} />
             )}
           </article>

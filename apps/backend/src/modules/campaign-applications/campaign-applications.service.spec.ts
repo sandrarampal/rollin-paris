@@ -132,6 +132,37 @@ describe('CampaignApplicationsService', () => {
     ).rejects.toMatchObject({ response: { code: 'ALREADY_APPLIED' } });
   });
 
+  it('throws ConflictException when the campaign is full', async () => {
+    prisma.campaign.findUnique.mockResolvedValue({
+      status: CampaignStatus.OPEN,
+      gameMasterId,
+      maxPlayers: 4,
+    });
+    prisma.campaignMembership.count.mockResolvedValue(4);
+
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({
+      response: { code: 'CAMPAIGN_FULL' },
+    });
+    expect(prisma.campaignMembership.count).toHaveBeenCalledWith({
+      where: { campaignId, role: CampaignRole.PLAYER },
+    });
+    expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
+  });
+
+  it('creates the application when there is a seat left', async () => {
+    prisma.campaign.findUnique.mockResolvedValue({
+      status: CampaignStatus.OPEN,
+      gameMasterId,
+      maxPlayers: 4,
+    });
+    prisma.campaignMembership.count.mockResolvedValue(3);
+
+    await service.create(campaignId, dto, applicantId);
+    expect(prisma.campaignApplication.create).toHaveBeenCalled();
+  });
+
   describe('findAllInCampaign', () => {
     it('returns the applications to the game master', async () => {
       const applications = [{ id: 'app-1' }];

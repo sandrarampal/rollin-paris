@@ -25,6 +25,10 @@ export interface Campaign {
   gameSystemId: string;
   gameSystem?: { name: string };
   gameMaster?: { pseudo: string };
+  // Nombre de joueurs acceptés
+  _count?: { memberships: number };
+  // Joueurs acceptés, renvoyés seulement par le détail d'une campagne
+  memberships?: { user: { id: string; pseudo: string } }[];
 }
 
 export interface CampaignApplication {

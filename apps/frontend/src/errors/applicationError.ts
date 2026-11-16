@@ -4,9 +4,13 @@ import { ApiError } from "@/api";
 export function getApplicationErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 409) {
-      return error.code === "ALREADY_MEMBER"
-        ? "Vous êtes déjà membre de cette campagne."
-        : "Vous avez déjà candidaté à cette campagne.";
+      if (error.code === "ALREADY_MEMBER") {
+        return "Vous êtes déjà membre de cette campagne.";
+      }
+      if (error.code === "CAMPAIGN_FULL") {
+        return "Cette campagne est complète.";
+      }
+      return "Vous avez déjà candidaté à cette campagne.";
     }
     if (error.status === 403) {
       return "Cette campagne n'accepte pas de candidatures.";

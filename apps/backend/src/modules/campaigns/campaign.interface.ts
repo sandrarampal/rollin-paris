@@ -18,4 +18,6 @@ export interface Campaign {
     pseudo: string;
   };
   gameMasterId: string;
+  _count: { memberships: number };
+  memberships?: { user: { id: string; pseudo: string } }[];
 }

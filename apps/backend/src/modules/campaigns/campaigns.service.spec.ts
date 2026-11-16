@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { CampaignStatus, ExperienceLevel } from '@prisma/client';
+import { CampaignRole, CampaignStatus, ExperienceLevel } from '@prisma/client';
 import { CampaignsService } from './campaigns.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -76,6 +76,9 @@ describe('CampaignsService', () => {
         include: {
           gameSystem: { select: { name: true } },
           gameMaster: { select: { pseudo: true } },
+          _count: {
+            select: { memberships: { where: { role: CampaignRole.PLAYER } } },
+          },
         },
       });
       expect(result).toEqual([campaign]);
@@ -151,6 +154,14 @@ describe('CampaignsService', () => {
         include: {
           gameSystem: { select: { name: true } },
           gameMaster: { select: { pseudo: true } },
+          _count: {
+            select: { memberships: { where: { role: CampaignRole.PLAYER } } },
+          },
+          memberships: {
+            where: { role: CampaignRole.PLAYER },
+            select: { user: { select: { id: true, pseudo: true } } },
+            orderBy: { joinedAt: 'asc' },
+          },
         },
       });
       expect(result).toEqual(campaign);
