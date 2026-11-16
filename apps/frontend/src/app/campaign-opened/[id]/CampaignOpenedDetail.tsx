@@ -2,10 +2,15 @@
 
 import { ApiError } from "@/api";
 import BackLink from "@/components/BackLink";
+import CampaignApplication from "@/components/CampaignApplication";
+import CampaignApplicationsManager from "@/components/CampaignApplicationsManager";
 import CampaignDescription from "@/components/CampaignDescription";
 import CampaignDetailHeader from "@/components/CampaignDetailHeader";
 import CampaignDetailInfos from "@/components/CampaignDetailInfos";
+import CampaignPlayers from "@/components/CampaignPlayers";
+import useAuth from "@/hook/useAuth";
 import useCampaign from "@/hook/useCampaign";
+import { getRemainingSeats } from "@/utils/campaignLabels";
 
 function getErrorMessage(error: Error): string {
   if (error instanceof ApiError) {
@@ -20,7 +25,10 @@ function getErrorMessage(error: Error): string {
 }
 
 export default function CampaignOpenedDetail({ id }: { id: string }) {
-  const { campaign, isLoading, error } = useCampaign(id);
+  const { campaign, isLoading, error, reload } = useCampaign(id);
+  const { user } = useAuth();
+  const isMember =
+    !!user && !!campaign?.memberships?.some((m) => m.user.id === user.id);
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
@@ -38,6 +46,18 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
             <CampaignDetailHeader campaign={campaign} />
             <CampaignDetailInfos campaign={campaign} />
             <CampaignDescription description={campaign.description} />
+            <CampaignPlayers campaign={campaign} />
+            {user?.id === campaign.gameMasterId ? (
+              <CampaignApplicationsManager
+                campaignId={campaign.id}
+                onDecided={reload}
+              />
+            ) : (
+              !isMember &&
+              campaign.status === "OPEN" &&
+              getRemainingSeats(campaign) !== 0 &&
+              user && <CampaignApplication campaign={campaign} />
+            )}
           </article>
         )
       )}

@@ -19,6 +19,16 @@ export const formatDuration = (minutes: number): string => {
   return `${hours} h ${String(rest).padStart(2, "0")}`;
 };
 
+export const getRemainingSeats = (campaign: Campaign): number | null =>
+  campaign.maxPlayers && campaign._count
+    ? Math.max(campaign.maxPlayers - campaign._count.memberships, 0)
+    : null;
+
+export const formatRemainingSeats = (remaining: number, max: number): string =>
+  remaining === 0
+    ? `Complet (${max} joueurs)`
+    : `${remaining} place${remaining > 1 ? "s" : ""} restante${remaining > 1 ? "s" : ""} sur ${max}`;
+
 export type CampaignDetail = {
   icon: LucideIcon;
   label: string;
@@ -36,11 +46,15 @@ export const getCampaignDetails = (campaign: Campaign): CampaignDetail[] => {
       value: EXPERIENCE_LEVEL_LABELS[campaign.experienceLevel],
     });
   }
-  if (campaign.maxPlayers != null) {
+  if (campaign.maxPlayers) {
+    const remaining = getRemainingSeats(campaign);
     details.push({
       icon: Users,
       label: "Joueurs",
-      value: `${campaign.maxPlayers} max`,
+      value:
+        remaining === null
+          ? `${campaign.maxPlayers} max`
+          : formatRemainingSeats(remaining, campaign.maxPlayers),
     });
   }
   if (campaign.averageSessionDuration != null) {

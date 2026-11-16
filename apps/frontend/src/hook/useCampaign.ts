@@ -4,7 +4,7 @@ import { campaignApi } from "@/api";
 import useApiResource from "./useApiResource";
 
 export default function useCampaign(id: string) {
-  const { data, isLoading, error } = useApiResource(
+  const { data, isLoading, error, reload } = useApiResource(
     id,
     campaignApi.getCampaign,
   );
@@ -14,5 +14,6 @@ export default function useCampaign(id: string) {
     campaign: isLoading || error ? null : data,
     isLoading,
     error,
+    reload,
   };
 }

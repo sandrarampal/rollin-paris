@@ -3,12 +3,20 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { ExperienceLevel, Prisma } from '@prisma/client';
+import { CampaignRole, ExperienceLevel, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Campaign } from './campaign.interface';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { FindCampaignsQueryDto } from './dto/find-campaigns-query.dto';
+
+const ACCEPTED_PLAYER = { role: CampaignRole.PLAYER } as const;
+
+const CAMPAIGN_SUMMARY_INCLUDE = {
+  gameSystem: { select: { name: true } },
+  gameMaster: { select: { pseudo: true } },
+  _count: { select: { memberships: { where: ACCEPTED_PLAYER } } },
+} satisfies Prisma.CampaignInclude;
 
 @Injectable()
 export class CampaignsService {
@@ -42,10 +50,7 @@ export class CampaignsService {
 
     return this.prisma.campaign.findMany({
       where,
-      include: {
-        gameSystem: { select: { name: true } },
-        gameMaster: { select: { pseudo: true } },
-      },
+      include: CAMPAIGN_SUMMARY_INCLUDE,
     });
   }
 
@@ -53,8 +58,12 @@ export class CampaignsService {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id },
       include: {
-        gameSystem: { select: { name: true } },
-        gameMaster: { select: { pseudo: true } },
+        ...CAMPAIGN_SUMMARY_INCLUDE,
+        memberships: {
+          where: ACCEPTED_PLAYER,
+          select: { user: { select: { id: true, pseudo: true } } },
+          orderBy: { joinedAt: 'asc' },
+        },
       },
     });
 

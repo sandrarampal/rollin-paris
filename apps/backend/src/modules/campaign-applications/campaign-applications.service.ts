@@ -8,6 +8,7 @@ import {
   ApplicationStatus,
   CampaignRole,
   CampaignStatus,
+  Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -20,6 +21,13 @@ import { UpdateCampaignApplicationStatusDto } from './dto/update-campaign-applic
 const applicantSelect = {
   applicant: { select: { id: true, pseudo: true, avatarUrl: true } },
 };
+
+// Levée au contrôle du statut et quand un update concurrent passe avant (P2025)
+const alreadyDecidedError = () =>
+  new ConflictException({
+    message: 'This application has already been decided',
+    code: 'ALREADY_DECIDED',
+  });
 
 @Injectable()
 export class CampaignApplicationsService {
@@ -66,8 +74,13 @@ export class CampaignApplicationsService {
     });
 
     if (membership) {
-      throw new ConflictException('You are already a member of this campaign');
+      throw new ConflictException({
+        message: 'You are already a member of this campaign',
+        code: 'ALREADY_MEMBER',
+      });
     }
+
+    await this.assertNotFull(campaignId, campaign.maxPlayers);
 
     try {
       return await this.prisma.campaignApplication.create({
@@ -80,9 +93,10 @@ export class CampaignApplicationsService {
     } catch (error) {
       // @@unique([campaignId, applicantId]) : une seule candidature par campagne
       if (isUniqueConstraintError(error)) {
-        throw new ConflictException(
-          'You have already applied to this campaign',
-        );
+        throw new ConflictException({
+          message: 'You have already applied to this campaign',
+          code: 'ALREADY_APPLIED',
+        });
       }
       throw error;
     }
@@ -114,61 +128,73 @@ export class CampaignApplicationsService {
     }
 
     if (application.status !== ApplicationStatus.PENDING) {
-      throw new ConflictException('This application has already been decided');
+      throw alreadyDecidedError();
     }
 
-    const update = this.prisma.campaignApplication.update({
+    const updateArgs = {
       // Filtrer sur PENDING rend la vérification atomique : si une décision concurrente passe avant, l'update échoue en P2025
       where: { id, status: ApplicationStatus.PENDING },
       data: { status },
       include: applicantSelect,
-    });
-
-    if (status === ApplicationStatus.REJECTED) {
-      try {
-        return await update;
-      } catch (error) {
-        throw this.toDecisionError(error);
-      }
-    }
-
-    // maxPlayers null ou 0 : pas de limite de places
-    const { maxPlayers } = application.campaign;
-    if (maxPlayers) {
-      const players = await this.prisma.campaignMembership.count({
-        where: {
-          campaignId: application.campaignId,
-          role: CampaignRole.PLAYER,
-        },
-      });
-      if (players >= maxPlayers) {
-        throw new ConflictException('This campaign is already full');
-      }
-    }
+    };
 
     try {
-      const [accepted] = await this.prisma.$transaction([
-        update,
-        this.prisma.campaignMembership.create({
+      if (status === ApplicationStatus.REJECTED) {
+        return await this.prisma.campaignApplication.update(updateArgs);
+      }
+
+      const { campaignId, applicantId } = application;
+      const { maxPlayers } = application.campaign;
+      return await this.prisma.$transaction(async (tx) => {
+        if (maxPlayers) {
+          // Verrou sur la campagne : deux acceptations concurrentes comptent les places l'une après l'autre
+          await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${campaignId} FOR UPDATE`;
+        }
+        await this.assertNotFull(campaignId, maxPlayers, tx);
+
+        const accepted = await tx.campaignApplication.update(updateArgs);
+        await tx.campaignMembership.create({
           data: {
-            campaign: { connect: { id: application.campaignId } },
-            user: { connect: { id: application.applicantId } },
+            campaign: { connect: { id: campaignId } },
+            user: { connect: { id: applicantId } },
           },
-        }),
-      ]);
-      return accepted;
+        });
+        return accepted;
+      });
     } catch (error) {
       throw this.toDecisionError(error);
     }
   }
 
+  // maxPlayers null ou 0 : pas de limite de places
+  private async assertNotFull(
+    campaignId: string,
+    maxPlayers: number | null,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    if (!maxPlayers) return;
+
+    const players = await db.campaignMembership.count({
+      where: { campaignId, role: CampaignRole.PLAYER },
+    });
+    if (players >= maxPlayers) {
+      throw new ConflictException({
+        message: 'This campaign is already full',
+        code: 'CAMPAIGN_FULL',
+      });
+    }
+  }
+
   private toDecisionError(error: unknown) {
     if (isRecordNotFoundError(error)) {
-      return new ConflictException('This application has already been decided');
+      return alreadyDecidedError();
     }
     // Le candidat est déjà membre : la contrainte unique de membership tranche
     if (isUniqueConstraintError(error)) {
-      return new ConflictException('The applicant is already a member');
+      return new ConflictException({
+        message: 'The applicant is already a member',
+        code: 'ALREADY_MEMBER',
+      });
     }
     return error;
   }
@@ -176,7 +202,7 @@ export class CampaignApplicationsService {
   private async findCampaignOrThrow(campaignId: string) {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id: campaignId },
-      select: { status: true, gameMasterId: true },
+      select: { status: true, gameMasterId: true, maxPlayers: true },
     });
 
     if (!campaign) {

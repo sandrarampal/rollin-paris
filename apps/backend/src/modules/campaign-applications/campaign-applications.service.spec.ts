@@ -29,6 +29,7 @@ describe('CampaignApplicationsService', () => {
       update: jest.Mock;
     };
     $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
   };
 
   const applicantId = 'applicant-1';
@@ -54,7 +55,11 @@ describe('CampaignApplicationsService', () => {
         findUnique: jest.fn(),
         update: jest.fn(),
       },
-      $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
+      // Transaction interactive : le callback reçoit le client mocké
+      $transaction: jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
+        callback(prisma),
+      ),
+      $queryRaw: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -111,6 +116,9 @@ describe('CampaignApplicationsService', () => {
     await expect(
       service.create(campaignId, dto, applicantId),
     ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_MEMBER' } });
     expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
   });
 
@@ -124,6 +132,40 @@ describe('CampaignApplicationsService', () => {
     await expect(
       service.create(campaignId, dto, applicantId),
     ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({ response: { code: 'ALREADY_APPLIED' } });
+  });
+
+  it('throws ConflictException when the campaign is full', async () => {
+    prisma.campaign.findUnique.mockResolvedValue({
+      status: CampaignStatus.OPEN,
+      gameMasterId,
+      maxPlayers: 4,
+    });
+    prisma.campaignMembership.count.mockResolvedValue(4);
+
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toMatchObject({
+      response: { code: 'CAMPAIGN_FULL' },
+    });
+    expect(prisma.campaignMembership.count).toHaveBeenCalledWith({
+      where: { campaignId, role: CampaignRole.PLAYER },
+    });
+    expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
+  });
+
+  it('creates the application when there is a seat left', async () => {
+    prisma.campaign.findUnique.mockResolvedValue({
+      status: CampaignStatus.OPEN,
+      gameMasterId,
+      maxPlayers: 4,
+    });
+    prisma.campaignMembership.count.mockResolvedValue(3);
+
+    await service.create(campaignId, dto, applicantId);
+    expect(prisma.campaignApplication.create).toHaveBeenCalled();
   });
 
   describe('findAllInCampaign', () => {
@@ -232,10 +274,11 @@ describe('CampaignApplicationsService', () => {
       expect(prisma.campaignMembership.count).toHaveBeenCalledWith({
         where: { campaignId, role: CampaignRole.PLAYER },
       });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.campaignApplication.update).not.toHaveBeenCalled();
+      expect(prisma.campaignMembership.create).not.toHaveBeenCalled();
     });
 
-    it('accepts when there is a seat left', async () => {
+    it('accepts when there is a seat left, counting under a campaign lock', async () => {
       prisma.campaignApplication.findUnique.mockResolvedValue({
         ...pending,
         campaign: { gameMasterId, maxPlayers: 4 },
@@ -243,7 +286,11 @@ describe('CampaignApplicationsService', () => {
       prisma.campaignMembership.count.mockResolvedValue(3);
 
       await service.updateStatus(applicationId, accept, gameMasterId);
-      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.campaignMembership.count.mock.invocationCallOrder[0],
+      );
+      expect(prisma.campaignMembership.create).toHaveBeenCalled();
     });
 
     it.each([null, 0])(
@@ -256,6 +303,7 @@ describe('CampaignApplicationsService', () => {
 
         await service.updateStatus(applicationId, accept, gameMasterId);
         expect(prisma.campaignMembership.count).not.toHaveBeenCalled();
+        expect(prisma.$queryRaw).not.toHaveBeenCalled();
         expect(prisma.$transaction).toHaveBeenCalled();
       },
     );

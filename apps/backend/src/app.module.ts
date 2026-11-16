@@ -8,7 +8,7 @@ import { LocationsModule } from './modules/locations/locations.module';
 import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { GameSystemsModule } from './modules/game-systems/game-systems.module';
-import { CharactersModule } from './characters/characters.module';
+import { CharactersModule } from './modules/characters/characters.module';
 import { CampaignQuestionsModule } from './modules/campaign-questions/campaign-questions.module';
 import { CampaignApplicationsModule } from './modules/campaign-applications/campaign-applications.module';
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Result<T> = {
   requestKey: string;
@@ -19,6 +19,10 @@ export default function useApiResource<P, T>(
   fetcher: (params: P) => Promise<T>,
 ) {
   const [result, setResult] = useState<Result<T> | null>(null);
+  // Incrémenté par `reload` : relance l'appel sans changer de clé, donc sans
+  // repasser en chargement (les données courantes restent affichées)
+  const [reloadCount, setReloadCount] = useState(0);
+  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
 
   // Clé stable : un nouvel objet `params` à chaque rendu ne relance pas l'appel
   const requestKey = JSON.stringify(params ?? null);
@@ -41,7 +45,7 @@ export default function useApiResource<P, T>(
     return () => {
       cancelled = true;
     };
-  }, [requestKey, fetcher]);
+  }, [requestKey, fetcher, reloadCount]);
 
   const isCurrent = result?.requestKey === requestKey;
 
@@ -49,5 +53,6 @@ export default function useApiResource<P, T>(
     data: result?.data ?? null,
     isLoading: !isCurrent,
     error: isCurrent ? result.error : null,
+    reload,
   };
 }
