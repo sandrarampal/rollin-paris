@@ -59,7 +59,10 @@ describe('CampaignApplicationsService', () => {
       $transaction: jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
         callback(prisma),
       ),
-      $queryRaw: jest.fn(),
+      // lockCampaign : état de la campagne relu sous verrou
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ status: CampaignStatus.OPEN, maxPlayers: null }]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -96,13 +99,37 @@ describe('CampaignApplicationsService', () => {
   });
 
   it('throws ForbiddenException when the campaign is not open', async () => {
-    prisma.campaign.findUnique.mockResolvedValue({
-      status: CampaignStatus.CLOSED,
-      gameMasterId,
-    });
+    prisma.$queryRaw.mockResolvedValue([
+      { status: CampaignStatus.CLOSED, maxPlayers: null },
+    ]);
     await expect(
       service.create(campaignId, dto, applicantId),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
+  });
+
+  it('reads the status under the campaign lock, not from the earlier read', async () => {
+    // Le MJ ferme la campagne entre la première lecture et le verrou
+    prisma.campaign.findUnique.mockResolvedValue({
+      status: CampaignStatus.OPEN,
+      gameMasterId,
+    });
+    prisma.$queryRaw.mockResolvedValue([
+      { status: CampaignStatus.CLOSED, maxPlayers: null },
+    ]);
+
+    await expect(
+      service.create(campaignId, dto, applicantId),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.campaignApplication.create).not.toHaveBeenCalled();
+  });
+
+  it('creates the application inside a transaction, after locking the campaign', async () => {
+    await service.create(campaignId, dto, applicantId);
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.campaignApplication.create.mock.invocationCallOrder[0],
+    );
   });
 
   it('throws ForbiddenException when the game master applies', async () => {
@@ -138,11 +165,9 @@ describe('CampaignApplicationsService', () => {
   });
 
   it('throws ConflictException when the campaign is full', async () => {
-    prisma.campaign.findUnique.mockResolvedValue({
-      status: CampaignStatus.OPEN,
-      gameMasterId,
-      maxPlayers: 4,
-    });
+    prisma.$queryRaw.mockResolvedValue([
+      { status: CampaignStatus.OPEN, maxPlayers: 4 },
+    ]);
     prisma.campaignMembership.count.mockResolvedValue(4);
 
     await expect(
@@ -157,11 +182,9 @@ describe('CampaignApplicationsService', () => {
   });
 
   it('creates the application when there is a seat left', async () => {
-    prisma.campaign.findUnique.mockResolvedValue({
-      status: CampaignStatus.OPEN,
-      gameMasterId,
-      maxPlayers: 4,
-    });
+    prisma.$queryRaw.mockResolvedValue([
+      { status: CampaignStatus.OPEN, maxPlayers: 4 },
+    ]);
     prisma.campaignMembership.count.mockResolvedValue(3);
 
     await service.create(campaignId, dto, applicantId);
@@ -202,7 +225,7 @@ describe('CampaignApplicationsService', () => {
       status: ApplicationStatus.PENDING,
       campaignId,
       applicantId,
-      campaign: { gameMasterId, maxPlayers: null as number | null },
+      campaign: { gameMasterId },
     };
     const accept = { status: ApplicationStatus.ACCEPTED };
     const reject = { status: ApplicationStatus.REJECTED };
@@ -261,11 +284,13 @@ describe('CampaignApplicationsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
+    const lockedWith = (maxPlayers: number | null) =>
+      prisma.$queryRaw.mockResolvedValue([
+        { status: CampaignStatus.OPEN, maxPlayers },
+      ]);
+
     it('throws ConflictException when the campaign is full', async () => {
-      prisma.campaignApplication.findUnique.mockResolvedValue({
-        ...pending,
-        campaign: { gameMasterId, maxPlayers: 4 },
-      });
+      lockedWith(4);
       prisma.campaignMembership.count.mockResolvedValue(4);
 
       await expect(
@@ -278,11 +303,19 @@ describe('CampaignApplicationsService', () => {
       expect(prisma.campaignMembership.create).not.toHaveBeenCalled();
     });
 
+    it('uses the maxPlayers read under the lock, not a stale one', async () => {
+      // Le MJ abaisse la limite à 3 entre la lecture de la candidature et le verrou
+      lockedWith(3);
+      prisma.campaignMembership.count.mockResolvedValue(3);
+
+      await expect(
+        service.updateStatus(applicationId, accept, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'CAMPAIGN_FULL' } });
+      expect(prisma.campaignMembership.create).not.toHaveBeenCalled();
+    });
+
     it('accepts when there is a seat left, counting under a campaign lock', async () => {
-      prisma.campaignApplication.findUnique.mockResolvedValue({
-        ...pending,
-        campaign: { gameMasterId, maxPlayers: 4 },
-      });
+      lockedWith(4);
       prisma.campaignMembership.count.mockResolvedValue(3);
 
       await service.updateStatus(applicationId, accept, gameMasterId);
@@ -296,14 +329,12 @@ describe('CampaignApplicationsService', () => {
     it.each([null, 0])(
       'does not limit seats when maxPlayers is %p',
       async (maxPlayers) => {
-        prisma.campaignApplication.findUnique.mockResolvedValue({
-          ...pending,
-          campaign: { gameMasterId, maxPlayers },
-        });
+        lockedWith(maxPlayers);
 
         await service.updateStatus(applicationId, accept, gameMasterId);
         expect(prisma.campaignMembership.count).not.toHaveBeenCalled();
-        expect(prisma.$queryRaw).not.toHaveBeenCalled();
+        // Le verrou est toujours pris : la limite a pu être ajoutée entre-temps
+        expect(prisma.$queryRaw).toHaveBeenCalled();
         expect(prisma.$transaction).toHaveBeenCalled();
       },
     );

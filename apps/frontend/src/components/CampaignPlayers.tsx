@@ -10,12 +10,10 @@ type TPlayer = NonNullable<Campaign["memberships"]>[number]["user"];
 
 type TCampaignPlayers = {
   campaign: Campaign;
-  // Vue MJ : permet de retirer un joueur
   canManage?: boolean;
   onRemoved?: () => void;
 };
 
-// Joueurs acceptés (les places restantes sont dans CampaignDetailInfos)
 export default function CampaignPlayers({
   campaign,
   canManage = false,
@@ -98,8 +96,9 @@ export default function CampaignPlayers({
         <ModalBody>
           <p className="text-body">
             Voulez-vous vraiment retirer {toRemove?.pseudo} de la campagne ? Sa
-            candidature sera refusée et il ne pourra pas recandidater. Ses
-            personnages sont conservés.
+            candidature sera refusée, sans possibilité de recandidater, et ses
+            inscriptions aux séances à venir seront annulées. Ses personnages et
+            les séances passées sont conservés.
           </p>
           {error && (
             <p role="alert" className="text-center text-label text-error">

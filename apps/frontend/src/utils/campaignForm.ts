@@ -47,8 +47,9 @@ export const validate = (values: TCampaignValues): TCampaignErrors => {
   }
   if (values.sessionDurationHours) {
     const hours = Number(values.sessionDurationHours);
-    if (!Number.isFinite(hours) || hours <= 0) {
-      errors.sessionDurationHours = "Indiquez une durée positive.";
+    // Envoyée arrondie à la minute : moins d'une minute donnerait 0, refusé par le back
+    if (!Number.isFinite(hours) || Math.round(hours * 60) < 1) {
+      errors.sessionDurationHours = "Indiquez une durée d'au moins 1 minute.";
     }
   }
 
@@ -74,6 +75,11 @@ export const toPayload = (values: TCampaignValues): CreateCampaignPayload => {
   };
 };
 
+// 2 décimales suffisent : l'écart (< 0,3 min) disparaît à l'arrondi à la minute de toPayload,
+// donc une durée inchangée est renvoyée à l'identique (100 min → "1.67" → 100 min)
+const formatHours = (minutes: number): string =>
+  String(Number((minutes / 60).toFixed(2)));
+
 // Pré-remplit le formulaire d'édition (durée stockée en minutes, saisie en heures)
 export const fromCampaign = (campaign: Campaign): TCampaignValues => ({
   name: campaign.name,
@@ -83,7 +89,7 @@ export const fromCampaign = (campaign: Campaign): TCampaignValues => ({
   maxPlayers: campaign.maxPlayers?.toString() ?? "",
   sessionDurationHours:
     campaign.averageSessionDuration != null
-      ? String(campaign.averageSessionDuration / 60)
+      ? formatHours(campaign.averageSessionDuration)
       : "",
   description: campaign.description ?? "",
 });

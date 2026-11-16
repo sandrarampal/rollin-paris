@@ -1,13 +1,14 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 const ACCESS_TOKEN_KEY = "accessToken";
 
-// Codes métier renvoyés par le back dans le corps des erreurs 409
+// Codes métier renvoyés par le back dans le corps des erreurs (409, 404)
 export type ApiErrorCode =
   | "ALREADY_APPLIED"
   | "ALREADY_MEMBER"
   | "ALREADY_DECIDED"
   | "CAMPAIGN_FULL"
-  | "MAX_PLAYERS_BELOW_MEMBERS";
+  | "MAX_PLAYERS_BELOW_MEMBERS"
+  | "GAME_SYSTEM_NOT_FOUND";
 
 export class ApiError extends Error {
   constructor(

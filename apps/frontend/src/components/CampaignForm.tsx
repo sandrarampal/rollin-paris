@@ -87,14 +87,13 @@ export default function CampaignForm({ campaign }: TCampaignForm) {
         : await campaignApi.createCampaign(toPayload(values));
       router.push(`/campaign-opened/${saved.id}`);
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.status === 404 &&
-        error.message.includes("Game System")
-      ) {
+      if (error instanceof ApiError && error.code === "GAME_SYSTEM_NOT_FOUND") {
         setErrors({
           gameSystemId: "Ce système de jeu n'existe plus.",
         });
+      } else if (isEdit && error instanceof ApiError && error.status === 404) {
+        // Seul autre 404 possible en édition : la campagne a été supprimée entre-temps
+        setFormError("Cette campagne n'existe plus.");
       } else if (
         error instanceof ApiError &&
         error.code === "MAX_PLAYERS_BELOW_MEMBERS"

@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Campaign } from './campaign.interface';
+import { lockCampaign } from './campaign-lock';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { FindCampaignsQueryDto } from './dto/find-campaigns-query.dto';
@@ -111,10 +112,16 @@ export class CampaignsService {
       await this.assertGameSystemExists(gameSystemId);
     }
 
+    const stopsRecruiting = !!status && status !== CampaignStatus.OPEN;
+
     return this.prisma.$transaction(async (tx) => {
+      // Verrou sur la campagne, pris aussi par les candidatures et acceptations :
+      // elles attendent ce commit puis relisent la nouvelle limite / le nouveau statut
+      if (maxPlayers != null || stopsRecruiting) {
+        await lockCampaign(tx, id);
+      }
+
       if (maxPlayers != null) {
-        // Verrou sur la campagne : une acceptation concurrente ne peut pas dépasser la nouvelle limite
-        await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${id} FOR UPDATE`;
         const players = await tx.campaignMembership.count({
           where: { campaignId: id, ...ACCEPTED_PLAYER },
         });
@@ -127,7 +134,7 @@ export class CampaignsService {
       }
 
       // Une campagne qui ne recrute plus rejette les candidatures en attente
-      if (status && status !== CampaignStatus.OPEN) {
+      if (stopsRecruiting) {
         await tx.campaignApplication.updateMany({
           where: { campaignId: id, status: ApplicationStatus.PENDING },
           data: { status: ApplicationStatus.REJECTED },
@@ -141,25 +148,32 @@ export class CampaignsService {
   async removeMember(campaignId: string, memberId: string, userId: string) {
     await this.assertIsGameMaster(campaignId, userId);
 
-    const membership = await this.prisma.campaignMembership.findUnique({
-      where: { campaignId_userId: { campaignId, userId: memberId } },
-      select: { id: true, role: true },
-    });
-    if (!membership || membership.role !== CampaignRole.PLAYER) {
-      throw new NotFoundException(
-        `Player with id ${memberId} not found in this campaign`,
-      );
-    }
+    await this.prisma.$transaction(async (tx) => {
+      // deleteMany + count plutôt que lecture puis delete : un retrait concurrent
+      // (double clic, deux onglets) donne un 404 au lieu d'un P2025 non géré
+      const { count } = await tx.campaignMembership.deleteMany({
+        where: { campaignId, userId: memberId, role: CampaignRole.PLAYER },
+      });
+      if (count === 0) {
+        throw new NotFoundException(
+          `Player with id ${memberId} not found in this campaign`,
+        );
+      }
 
-    // Sa candidature passe à refusée : elle ne s'affiche plus comme acceptée et il ne peut pas recandidater.
-    // Ses personnages sont conservés.
-    await this.prisma.$transaction([
-      this.prisma.campaignMembership.delete({ where: { id: membership.id } }),
-      this.prisma.campaignApplication.updateMany({
+      // Sa candidature passe à refusée : elle ne s'affiche plus comme acceptée et il ne peut pas recandidater
+      await tx.campaignApplication.updateMany({
         where: { campaignId, applicantId: memberId },
         data: { status: ApplicationStatus.REJECTED },
-      }),
-    ]);
+      });
+
+      // Désinscrit des séances à venir de la campagne ; les séances passées et ses personnages sont conservés
+      await tx.sessionParticipant.deleteMany({
+        where: {
+          userId: memberId,
+          session: { campaignId, startsAt: { gte: new Date() } },
+        },
+      });
+    });
   }
 
   async remove(id: string, userId: string) {
@@ -186,9 +200,11 @@ export class CampaignsService {
     });
 
     if (!gameSystem) {
-      throw new NotFoundException(
-        `Game System with id ${gameSystemId} not found`,
-      );
+      // Code métier : le front distingue ce 404 de celui d'une campagne introuvable
+      throw new NotFoundException({
+        message: `Game System with id ${gameSystemId} not found`,
+        code: 'GAME_SYSTEM_NOT_FOUND',
+      });
     }
   }
 

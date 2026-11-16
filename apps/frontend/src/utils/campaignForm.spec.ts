@@ -49,11 +49,15 @@ describe("validate", () => {
     ).toBeUndefined();
   });
 
-  it.each(["0", "-2", "abc"])("refuse la durée %j", (sessionDurationHours) => {
-    expect(
-      validate({ ...validValues, sessionDurationHours }).sessionDurationHours,
-    ).toBeDefined();
-  });
+  // 0.005 h = 0,3 min : arrondie à 0 minute, elle serait refusée par le back
+  it.each(["0", "-2", "abc", "0.005"])(
+    "refuse la durée %j",
+    (sessionDurationHours) => {
+      expect(
+        validate({ ...validValues, sessionDurationHours }).sessionDurationHours,
+      ).toBeDefined();
+    },
+  );
 
   it("accepte une durée décimale positive", () => {
     expect(
@@ -142,6 +146,23 @@ describe("fromCampaign", () => {
     expect(values.maxPlayers).toBe("");
     expect(values.sessionDurationHours).toBe("");
   });
+
+  it.each([
+    [100, "1.67"],
+    [1, "0.02"],
+    [59, "0.98"],
+    [240, "4"],
+  ])(
+    "affiche %i min en heures arrondies (%s) et les renvoie à l'identique",
+    (averageSessionDuration, hours) => {
+      const values = fromCampaign({ ...campaign, averageSessionDuration });
+
+      expect(values.sessionDurationHours).toBe(hours);
+      expect(toPayload(values).averageSessionDuration).toBe(
+        averageSessionDuration,
+      );
+    },
+  );
 });
 
 describe("toUpdatePayload", () => {
