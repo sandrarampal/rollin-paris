@@ -15,11 +15,148 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { coversRange, overlapsWhere, TimeRange } from '../locations/time-range';
 import { CreateSessionDto } from './dto/create-session.dto';
+import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
 import { lockLocation } from './location-lock';
+import {
+  ACTIVE_STATUSES,
+  isActive,
+  participationOf,
+  seatsOf,
+} from './session-view';
+
+const ACTIVE_PARTICIPATION = {
+  status: { in: [...ACTIVE_STATUSES] },
+} satisfies Prisma.SessionParticipantWhereInput;
+
+const SESSION_SUMMARY_INCLUDE = {
+  gameSystem: { select: { id: true, name: true } },
+  location: { select: { id: true, name: true, city: true } },
+  gameMaster: { select: { id: true, pseudo: true } },
+  campaign: { select: { id: true, name: true } },
+} satisfies Prisma.SessionInclude;
+
+// Participants actifs (pour les places) + la ligne de l'utilisateur, même s'il
+// a décliné ou annulé (pour lui afficher son statut)
+const participantsFor = (userId: string) =>
+  ({
+    where: { OR: [ACTIVE_PARTICIPATION, { userId }] },
+    orderBy: { joinedAt: 'asc' },
+  }) satisfies Prisma.Session$participantsArgs;
+
+// Un brouillon n'est visible que par son MJ
+const visibleTo = (userId: string): Prisma.SessionWhereInput => ({
+  OR: [{ status: { not: SessionStatus.DRAFT } }, { gameMasterId: userId }],
+});
 
 @Injectable()
 export class SessionsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(query: FindSessionsQueryDto, userId: string) {
+    const {
+      from = new Date(),
+      to,
+      status,
+      participating,
+      take = 20,
+      skip = 0,
+    } = query;
+    if (to && to <= from) {
+      throw new BadRequestException('to must be after from');
+    }
+
+    const where: Prisma.SessionWhereInput = {
+      AND: [
+        visibleTo(userId),
+        {
+          // Séances qui chevauchent [from, to] : celles en cours restent listées
+          endsAt: { gt: from },
+          ...(to && { startsAt: { lt: to } }),
+          status: status ?? { not: SessionStatus.CANCELLED },
+          campaignId: query.campaignId,
+          locationId: query.locationId,
+          gameSystemId: query.gameSystemId,
+        },
+        participating
+          ? {
+              OR: [
+                { gameMasterId: userId },
+                { participants: { some: { userId, ...ACTIVE_PARTICIPATION } } },
+              ],
+            }
+          : {},
+      ],
+    };
+
+    const [sessions, total] = await Promise.all([
+      this.prisma.session.findMany({
+        where,
+        include: {
+          ...SESSION_SUMMARY_INCLUDE,
+          participants: {
+            ...participantsFor(userId),
+            select: { userId: true, role: true, status: true },
+          },
+        },
+        // id en second critère : un ordre stable d'une page à l'autre
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        take,
+        skip,
+      }),
+      this.prisma.session.count({ where }),
+    ]);
+
+    // Les participants servent aux compteurs, la liste ne les expose pas
+    const items = sessions.map(({ participants, ...session }) => ({
+      ...session,
+      seats: seatsOf(session.maxPlayers, participants),
+      myParticipation: participationOf(participants, userId),
+    }));
+
+    return { items, total, take, skip };
+  }
+
+  async findOne(id: string, userId: string) {
+    const session = await this.prisma.session.findFirst({
+      where: { id, ...visibleTo(userId) },
+      include: {
+        ...SESSION_SUMMARY_INCLUDE,
+        location: {
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            city: true,
+            postalCode: true,
+          },
+        },
+        participants: {
+          ...participantsFor(userId),
+          select: {
+            userId: true,
+            role: true,
+            status: true,
+            user: { select: { id: true, pseudo: true, avatarUrl: true } },
+          },
+        },
+      },
+    });
+
+    // Brouillon d'un autre MJ : 404 plutôt que 403, pour ne pas révéler qu'il existe
+    if (!session) {
+      throw new NotFoundException(`Session with id ${id} not found`);
+    }
+
+    const { participants, ...rest } = session;
+    return {
+      ...rest,
+      seats: seatsOf(session.maxPlayers, participants),
+      myParticipation: participationOf(participants, userId),
+      participants: participants
+        .filter(isActive)
+        .map(({ role, status, user }) => ({ role, status, user })),
+    };
+  }
 
   async create(dto: CreateSessionDto, gameMasterId: string) {
     const { startsAt, endsAt, locationId, campaignId } = dto;

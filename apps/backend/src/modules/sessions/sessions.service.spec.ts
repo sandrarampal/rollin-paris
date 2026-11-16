@@ -22,7 +22,12 @@ describe('SessionsService', () => {
     campaign: { findUnique: jest.Mock };
     locationAvailability: { findMany: jest.Mock };
     campaignMembership: { findMany: jest.Mock };
-    session: { findFirst: jest.Mock; create: jest.Mock };
+    session: {
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      count: jest.Mock;
+      create: jest.Mock;
+    };
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
   };
@@ -60,6 +65,8 @@ describe('SessionsService', () => {
       campaignMembership: { findMany: jest.fn().mockResolvedValue([]) },
       session: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn().mockResolvedValue({ id: 'session-1' }),
       },
       // Transaction interactive : le callback reçoit le client mocké
@@ -325,6 +332,223 @@ describe('SessionsService', () => {
           service.create(campaignSession, gameMasterId),
         ).rejects.toMatchObject({ response: { code: 'CAMPAIGN_NOT_FOUND' } });
       });
+    });
+  });
+
+  describe('findAll', () => {
+    const userId = 'user-1';
+    const now = new Date('2030-01-01T00:00:00.000Z');
+    const visibleToUser = {
+      OR: [{ status: { not: SessionStatus.DRAFT } }, { gameMasterId: userId }],
+    };
+    const findManyArgs = () =>
+      (
+        prisma.session.findMany.mock.calls[0] as [
+          { where: { AND: object[] }; [key: string]: unknown },
+        ]
+      )[0];
+    const whereOf = () => findManyArgs().where.AND;
+
+    beforeEach(() => jest.useFakeTimers().setSystemTime(now));
+    afterEach(() => jest.useRealTimers());
+
+    it('lists the visible, non-cancelled sessions from now, by start date', async () => {
+      await service.findAll({}, userId);
+
+      expect(findManyArgs()).toMatchObject({
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      });
+      expect(whereOf()).toEqual([
+        visibleToUser,
+        {
+          endsAt: { gt: now },
+          status: { not: SessionStatus.CANCELLED },
+          campaignId: undefined,
+          locationId: undefined,
+          gameSystemId: undefined,
+        },
+        {},
+      ]);
+    });
+
+    it('paginates with 20 items by default and counts with the same filter', async () => {
+      prisma.session.count.mockResolvedValue(42);
+
+      const page = await service.findAll({}, userId);
+
+      expect(findManyArgs()).toMatchObject({ take: 20, skip: 0 });
+      expect(prisma.session.count).toHaveBeenCalledWith({
+        where: findManyArgs().where,
+      });
+      expect(page).toEqual({ items: [], total: 42, take: 20, skip: 0 });
+    });
+
+    it('uses the requested page', async () => {
+      const page = await service.findAll({ take: 5, skip: 10 }, userId);
+
+      expect(findManyArgs()).toMatchObject({ take: 5, skip: 10 });
+      expect(page).toMatchObject({ take: 5, skip: 10 });
+    });
+
+    it('replaces participants by seats and the user participation', async () => {
+      prisma.session.findMany.mockResolvedValue([
+        {
+          id: 'session-1',
+          maxPlayers: 4,
+          participants: [
+            {
+              userId: 'gm-1',
+              role: SessionParticipantRole.GAME_MASTER,
+              status: ParticipationStatus.CONFIRMED,
+            },
+            {
+              userId: 'player-1',
+              role: SessionParticipantRole.PLAYER,
+              status: ParticipationStatus.CONFIRMED,
+            },
+            {
+              userId,
+              role: SessionParticipantRole.PLAYER,
+              status: ParticipationStatus.PENDING,
+            },
+          ],
+        },
+      ]);
+
+      const { items } = await service.findAll({}, userId);
+
+      expect(items).toEqual([
+        {
+          id: 'session-1',
+          maxPlayers: 4,
+          seats: { max: 4, confirmed: 1, pending: 1, remaining: 3 },
+          myParticipation: {
+            role: SessionParticipantRole.PLAYER,
+            status: ParticipationStatus.PENDING,
+          },
+        },
+      ]);
+    });
+
+    it('applies the period, status and id filters', async () => {
+      const from = new Date('2030-02-01T00:00:00.000Z');
+      const to = new Date('2030-03-01T00:00:00.000Z');
+
+      await service.findAll(
+        {
+          from,
+          to,
+          status: SessionStatus.CANCELLED,
+          campaignId: 'campaign-1',
+          locationId,
+          gameSystemId: 'system-1',
+        },
+        userId,
+      );
+
+      expect(whereOf()[1]).toEqual({
+        endsAt: { gt: from },
+        startsAt: { lt: to },
+        status: SessionStatus.CANCELLED,
+        campaignId: 'campaign-1',
+        locationId,
+        gameSystemId: 'system-1',
+      });
+    });
+
+    it('keeps only the sessions the user runs or takes part in', async () => {
+      await service.findAll({ participating: true }, userId);
+
+      expect(whereOf()[2]).toEqual({
+        OR: [
+          { gameMasterId: userId },
+          {
+            participants: {
+              some: {
+                userId,
+                status: {
+                  in: [
+                    ParticipationStatus.PENDING,
+                    ParticipationStatus.CONFIRMED,
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      });
+    });
+
+    it('rejects a period where to is not after from', async () => {
+      await expect(service.findAll({ to: now }, userId)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(prisma.session.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findOne', () => {
+    const userId = 'user-1';
+    const user = (id: string) => ({ id, pseudo: id, avatarUrl: null });
+
+    it('returns the visible session with seats, participation and active participants', async () => {
+      prisma.session.findFirst.mockResolvedValue({
+        id: 'session-1',
+        maxPlayers: null,
+        participants: [
+          {
+            userId: 'gm-1',
+            role: SessionParticipantRole.GAME_MASTER,
+            status: ParticipationStatus.CONFIRMED,
+            user: user('gm-1'),
+          },
+          // L'utilisateur a décliné : son statut s'affiche, mais pas dans la liste
+          {
+            userId,
+            role: SessionParticipantRole.PLAYER,
+            status: ParticipationStatus.DECLINED,
+            user: user(userId),
+          },
+        ],
+      });
+
+      const session = await service.findOne('session-1', userId);
+
+      expect(prisma.session.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'session-1',
+            OR: [
+              { status: { not: SessionStatus.DRAFT } },
+              { gameMasterId: userId },
+            ],
+          },
+        }) as object,
+      );
+      expect(session).toEqual({
+        id: 'session-1',
+        maxPlayers: null,
+        seats: { max: null, confirmed: 0, pending: 0, remaining: null },
+        myParticipation: {
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.DECLINED,
+        },
+        participants: [
+          {
+            role: SessionParticipantRole.GAME_MASTER,
+            status: ParticipationStatus.CONFIRMED,
+            user: user('gm-1'),
+          },
+        ],
+      });
+    });
+
+    it('throws NotFoundException for a missing session or a draft of another GM', async () => {
+      prisma.session.findFirst.mockResolvedValue(null);
+
+      await expect(service.findOne('session-1', userId)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
   });
 });

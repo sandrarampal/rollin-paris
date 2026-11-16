@@ -5,10 +5,18 @@ import { CreateSessionDto } from './dto/create-session.dto';
 
 describe('SessionsController', () => {
   let controller: SessionsController;
-  let sessionsService: { create: jest.Mock };
+  let sessionsService: {
+    create: jest.Mock;
+    findAll: jest.Mock;
+    findOne: jest.Mock;
+  };
 
   beforeEach(async () => {
-    sessionsService = { create: jest.fn() };
+    sessionsService = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SessionsController],
@@ -26,5 +34,22 @@ describe('SessionsController', () => {
 
     expect(sessionsService.create).toHaveBeenCalledWith(dto, 'gm-1');
     expect(result).toEqual({ id: 'session-1' });
+  });
+
+  it('findAll delegates to SessionsService.findAll with the current user', async () => {
+    const query = { participating: true };
+    sessionsService.findAll.mockResolvedValue([]);
+
+    await expect(controller.findAll(query, 'user-1')).resolves.toEqual([]);
+    expect(sessionsService.findAll).toHaveBeenCalledWith(query, 'user-1');
+  });
+
+  it('findOne delegates to SessionsService.findOne with the current user', async () => {
+    sessionsService.findOne.mockResolvedValue({ id: 'session-1' });
+
+    await expect(controller.findOne('session-1', 'user-1')).resolves.toEqual({
+      id: 'session-1',
+    });
+    expect(sessionsService.findOne).toHaveBeenCalledWith('session-1', 'user-1');
   });
 });
