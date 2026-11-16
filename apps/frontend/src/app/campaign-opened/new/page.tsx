@@ -1,5 +1,5 @@
 import BackLink from "@/components/BackLink";
-import CreateCampaignForm from "./CreateCampaignForm";
+import CampaignForm from "@/components/CampaignForm";
 
 export default function NewCampaignPage() {
   return (
@@ -15,7 +15,7 @@ export default function NewCampaignPage() {
         </p>
       </header>
 
-      <CreateCampaignForm />
+      <CampaignForm />
     </main>
   );
 }

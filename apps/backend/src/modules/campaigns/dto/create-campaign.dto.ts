@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CampaignStatus, ExperienceLevel } from '@prisma/client';
 import {
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -30,7 +31,8 @@ export class CreateCampaignDto {
   status: CampaignStatus;
 
   @ApiPropertyOptional({ example: 5 })
-  @IsNumber()
+  @IsInt()
+  @IsPositive()
   @IsOptional()
   maxPlayers?: number;
 

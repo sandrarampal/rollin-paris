@@ -1,12 +1,52 @@
-import type { Campaign } from "@/api";
+"use client";
+
+import { X } from "lucide-react";
+import { useState } from "react";
+import { ApiError, type Campaign, campaignApi } from "@/api";
+import Button from "@/components/Button";
+import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
+
+type TPlayer = NonNullable<Campaign["memberships"]>[number]["user"];
 
 type TCampaignPlayers = {
   campaign: Campaign;
+  canManage?: boolean;
+  onRemoved?: () => void;
 };
 
-// Joueurs acceptés (les places restantes sont dans CampaignDetailInfos)
-export default function CampaignPlayers({ campaign }: TCampaignPlayers) {
+export default function CampaignPlayers({
+  campaign,
+  canManage = false,
+  onRemoved,
+}: TCampaignPlayers) {
   const players = campaign.memberships ?? [];
+  const [toRemove, setToRemove] = useState<TPlayer | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+
+  const close = () => {
+    setToRemove(null);
+    setError(null);
+  };
+
+  const confirm = async () => {
+    if (!toRemove) return;
+    setError(null);
+    setIsRemoving(true);
+    try {
+      await campaignApi.removeCampaignMember(campaign.id, toRemove.id);
+      close();
+      onRemoved?.();
+    } catch (removeError) {
+      setError(
+        removeError instanceof ApiError && removeError.status === 404
+          ? "Ce joueur ne fait plus partie de la campagne."
+          : "Le joueur n'a pas pu être retiré.",
+      );
+    } finally {
+      setIsRemoving(false);
+    }
+  };
 
   return (
     <section className="flex flex-col gap-2">
@@ -32,10 +72,56 @@ export default function CampaignPlayers({ campaign }: TCampaignPlayers) {
                 {user.pseudo.charAt(0).toUpperCase()}
               </span>
               <span className="text-body text-foreground">{user.pseudo}</span>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setToRemove(user)}
+                  aria-label={`Retirer ${user.pseudo} de la campagne`}
+                  className="-mr-1 cursor-pointer rounded-sm p-0.5 text-muted hover:text-error"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              )}
             </li>
           ))}
         </ul>
       )}
+
+      <Modal
+        open={toRemove !== null}
+        onClose={close}
+        title="Retirer le joueur"
+        subtitle={toRemove?.pseudo}
+      >
+        <ModalBody>
+          <p className="text-body">
+            Voulez-vous vraiment retirer {toRemove?.pseudo} de la campagne ? Sa
+            candidature sera refusée, sans possibilité de recandidater, et ses
+            inscriptions aux séances à venir seront annulées. Ses personnages et
+            les séances passées sont conservés.
+          </p>
+          {error && (
+            <p role="alert" className="text-center text-label text-error">
+              {error}
+            </p>
+          )}
+        </ModalBody>
+        <ModalFooter>
+          <Button
+            content="Annuler"
+            variant="dark"
+            type="button"
+            onClick={close}
+          />
+          <Button
+            content={isRemoving ? "Retrait…" : "Retirer"}
+            variant="gold"
+            type="button"
+            onClick={confirm}
+            disabled={isRemoving}
+          />
+        </ModalFooter>
+      </Modal>
     </section>
   );
 }

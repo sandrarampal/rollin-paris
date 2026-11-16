@@ -59,4 +59,14 @@ export class CampaignsController {
   ) {
     return this.campaignsService.remove(id, userId);
   }
+
+  @Delete(':id/members/:memberId')
+  @HttpCode(204)
+  removeMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.campaignsService.removeMember(id, memberId, userId);
+  }
 }

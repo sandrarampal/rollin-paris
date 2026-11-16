@@ -11,6 +11,7 @@ describe('CampaignsController', () => {
     create: jest.Mock;
     update: jest.Mock;
     remove: jest.Mock;
+    removeMember: jest.Mock;
   };
 
   const campaign = {
@@ -36,6 +37,7 @@ describe('CampaignsController', () => {
       create: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
+      removeMember: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -106,5 +108,17 @@ describe('CampaignsController', () => {
 
     expect(campaignsService.remove).toHaveBeenCalledWith(campaign.id, 'user-1');
     expect(result).toBe(campaign);
+  });
+
+  it('removeMember delegates to CampaignsService.removeMember', async () => {
+    campaignsService.removeMember.mockResolvedValue(undefined);
+
+    await controller.removeMember(campaign.id, 'player-1', 'gm-1');
+
+    expect(campaignsService.removeMember).toHaveBeenCalledWith(
+      campaign.id,
+      'player-1',
+      'gm-1',
+    );
   });
 });

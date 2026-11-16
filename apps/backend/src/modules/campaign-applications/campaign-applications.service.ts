@@ -15,6 +15,7 @@ import {
   isRecordNotFoundError,
   isUniqueConstraintError,
 } from '../../prisma/prisma-error.util';
+import { lockCampaign } from '../campaigns/campaign-lock';
 import { CreateCampaignApplicationDto } from './dto/create-campaign-application.dto';
 import { UpdateCampaignApplicationStatusDto } from './dto/update-campaign-application-status.dto';
 
@@ -56,12 +57,6 @@ export class CampaignApplicationsService {
   ) {
     const campaign = await this.findCampaignOrThrow(campaignId);
 
-    if (campaign.status !== CampaignStatus.OPEN) {
-      throw new ForbiddenException(
-        'Applications are only accepted on open campaigns',
-      );
-    }
-
     if (campaign.gameMasterId === applicantId) {
       throw new ForbiddenException(
         'The game master cannot apply to their own campaign',
@@ -80,15 +75,30 @@ export class CampaignApplicationsService {
       });
     }
 
-    await this.assertNotFull(campaignId, campaign.maxPlayers);
-
     try {
-      return await this.prisma.campaignApplication.create({
-        data: {
-          message: createCampaignApplicationDto.message,
-          campaign: { connect: { id: campaignId } },
-          applicant: { connect: { id: applicantId } },
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        // Statut et places relus sous verrou : une fermeture concurrente par le MJ
+        // (qui rejette les candidatures en attente) ne laisse pas passer celle-ci
+        const locked = await lockCampaign(tx, campaignId);
+        if (!locked) {
+          throw new NotFoundException(
+            `Campaign with id ${campaignId} not found`,
+          );
+        }
+        if (locked.status !== CampaignStatus.OPEN) {
+          throw new ForbiddenException(
+            'Applications are only accepted on open campaigns',
+          );
+        }
+        await this.assertNotFull(campaignId, locked.maxPlayers, tx);
+
+        return tx.campaignApplication.create({
+          data: {
+            message: createCampaignApplicationDto.message,
+            campaign: { connect: { id: campaignId } },
+            applicant: { connect: { id: applicantId } },
+          },
+        });
       });
     } catch (error) {
       // @@unique([campaignId, applicantId]) : une seule candidature par campagne
@@ -113,7 +123,7 @@ export class CampaignApplicationsService {
         status: true,
         campaignId: true,
         applicantId: true,
-        campaign: { select: { gameMasterId: true, maxPlayers: true } },
+        campaign: { select: { gameMasterId: true } },
       },
     });
 
@@ -144,13 +154,16 @@ export class CampaignApplicationsService {
       }
 
       const { campaignId, applicantId } = application;
-      const { maxPlayers } = application.campaign;
       return await this.prisma.$transaction(async (tx) => {
-        if (maxPlayers) {
-          // Verrou sur la campagne : deux acceptations concurrentes comptent les places l'une après l'autre
-          await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${campaignId} FOR UPDATE`;
+        // Verrou + relecture de maxPlayers : ni une acceptation concurrente ni une
+        // baisse de la limite par le MJ ne peuvent faire dépasser les places
+        const locked = await lockCampaign(tx, campaignId);
+        if (!locked) {
+          throw new NotFoundException(
+            `Campaign with id ${campaignId} not found`,
+          );
         }
-        await this.assertNotFull(campaignId, maxPlayers, tx);
+        await this.assertNotFull(campaignId, locked.maxPlayers, tx);
 
         const accepted = await tx.campaignApplication.update(updateArgs);
         await tx.campaignMembership.create({

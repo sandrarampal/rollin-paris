@@ -17,7 +17,15 @@ export interface CreateCampaignPayload {
   gameSystemId: string;
 }
 
-export type UpdateCampaignPayload = Partial<CreateCampaignPayload>;
+type NullableFields =
+  "description" | "maxPlayers" | "averageSessionDuration" | "experienceLevel";
+
+// null efface un champ optionnel ; un champ absent reste inchangé
+export type UpdateCampaignPayload = Partial<
+  Omit<CreateCampaignPayload, NullableFields> & {
+    [K in NullableFields]: NonNullable<CreateCampaignPayload[K]> | null;
+  }
+>;
 
 export function createCampaign(
   payload: CreateCampaignPayload,
@@ -65,6 +73,16 @@ export function deleteCampaign(id: string): Promise<void> {
   return apiFetch(`/campaigns/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+export function removeCampaignMember(
+  campaignId: string,
+  memberId: string,
+): Promise<void> {
+  return apiFetch(
+    `/campaigns/${encodeURIComponent(campaignId)}/members/${encodeURIComponent(memberId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export function applyToCampaign(

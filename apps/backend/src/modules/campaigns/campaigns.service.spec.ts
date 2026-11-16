@@ -1,6 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { CampaignRole, CampaignStatus, ExperienceLevel } from '@prisma/client';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  ApplicationStatus,
+  CampaignRole,
+  CampaignStatus,
+  ExperienceLevel,
+} from '@prisma/client';
 import { CampaignsService } from './campaigns.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -16,6 +25,16 @@ describe('CampaignsService', () => {
     };
     user: { findUnique: jest.Mock };
     gameSystem: { findUnique: jest.Mock };
+    campaignMembership: {
+      count: jest.Mock;
+      deleteMany: jest.Mock;
+    };
+    campaignApplication: { updateMany: jest.Mock; deleteMany: jest.Mock };
+    character: { deleteMany: jest.Mock };
+    session: { updateMany: jest.Mock };
+    sessionParticipant: { deleteMany: jest.Mock };
+    $queryRaw: jest.Mock;
+    $transaction: jest.Mock;
   };
 
   const gameMaster = { id: 'gm-1', pseudo: 'gm' };
@@ -49,6 +68,23 @@ describe('CampaignsService', () => {
       },
       user: { findUnique: jest.fn() },
       gameSystem: { findUnique: jest.fn() },
+      campaignMembership: {
+        count: jest.fn(),
+        deleteMany: jest.fn(),
+      },
+      campaignApplication: { updateMany: jest.fn(), deleteMany: jest.fn() },
+      character: { deleteMany: jest.fn() },
+      session: { updateMany: jest.fn() },
+      sessionParticipant: { deleteMany: jest.fn() },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ status: CampaignStatus.OPEN, maxPlayers: null }]),
+      // Callback interactif : le client de transaction est le mock lui-même ; tableau : les promesses
+      $transaction: jest.fn((arg: unknown) =>
+        typeof arg === 'function'
+          ? (arg as (tx: unknown) => unknown)(prisma)
+          : Promise.all(arg as Promise<unknown>[]),
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -226,6 +262,12 @@ describe('CampaignsService', () => {
   describe('update', () => {
     const dto = { name: 'Renamed campaign' };
 
+    beforeEach(() => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
+    });
+
     it('throws NotFoundException when the campaign does not exist', async () => {
       prisma.campaign.findUnique.mockResolvedValue(null);
 
@@ -236,10 +278,6 @@ describe('CampaignsService', () => {
     });
 
     it('throws ForbiddenException when the user is not the game master', async () => {
-      prisma.campaign.findUnique.mockResolvedValue({
-        gameMasterId: gameMaster.id,
-      });
-
       await expect(
         service.update(campaign.id, dto, playerUser.id),
       ).rejects.toThrow(ForbiddenException);
@@ -248,9 +286,6 @@ describe('CampaignsService', () => {
 
     it('updates the campaign when the user is the game master', async () => {
       const updated = { ...campaign, ...dto };
-      prisma.campaign.findUnique.mockResolvedValue({
-        gameMasterId: gameMaster.id,
-      });
       prisma.campaign.update.mockResolvedValue(updated);
 
       const result = await service.update(campaign.id, dto, gameMaster.id);
@@ -263,7 +298,162 @@ describe('CampaignsService', () => {
         where: { id: campaign.id },
         data: dto,
       });
+      expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
       expect(result).toEqual(updated);
+    });
+
+    it('throws NotFoundException when the new game system does not exist', async () => {
+      prisma.gameSystem.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update(campaign.id, { gameSystemId: 'gs-x' }, gameMaster.id),
+      ).rejects.toThrow(NotFoundException);
+      // Code métier lu par le formulaire pour cibler le champ système de jeu
+      await expect(
+        service.update(campaign.id, { gameSystemId: 'gs-x' }, gameMaster.id),
+      ).rejects.toMatchObject({ response: { code: 'GAME_SYSTEM_NOT_FOUND' } });
+      expect(prisma.campaign.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when maxPlayers is below the accepted players', async () => {
+      prisma.campaignMembership.count.mockResolvedValue(4);
+
+      await expect(
+        service.update(campaign.id, { maxPlayers: 3 }, gameMaster.id),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.campaignMembership.count).toHaveBeenCalledWith({
+        where: { campaignId: campaign.id, role: CampaignRole.PLAYER },
+      });
+      expect(prisma.campaign.update).not.toHaveBeenCalled();
+    });
+
+    it('checks the accepted players even when maxPlayers is 0', async () => {
+      prisma.campaignMembership.count.mockResolvedValue(1);
+
+      await expect(
+        service.update(campaign.id, { maxPlayers: 0 }, gameMaster.id),
+      ).rejects.toThrow(ConflictException);
+      expect(prisma.campaign.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts a maxPlayers equal to the accepted players', async () => {
+      prisma.campaignMembership.count.mockResolvedValue(3);
+      prisma.campaign.update.mockResolvedValue(campaign);
+
+      await service.update(campaign.id, { maxPlayers: 3 }, gameMaster.id);
+
+      expect(prisma.campaign.update).toHaveBeenCalled();
+    });
+
+    it('allows clearing optional fields with null', async () => {
+      const clear = { maxPlayers: null, description: null };
+      prisma.campaign.update.mockResolvedValue(campaign);
+
+      await service.update(campaign.id, clear, gameMaster.id);
+
+      expect(prisma.campaignMembership.count).not.toHaveBeenCalled();
+      expect(prisma.campaign.update).toHaveBeenCalledWith({
+        where: { id: campaign.id },
+        data: clear,
+      });
+    });
+
+    it('rejects pending applications when the campaign stops recruiting', async () => {
+      prisma.campaign.update.mockResolvedValue(campaign);
+
+      await service.update(
+        campaign.id,
+        { status: CampaignStatus.PAUSED },
+        gameMaster.id,
+      );
+
+      expect(prisma.campaignApplication.updateMany).toHaveBeenCalledWith({
+        where: { campaignId: campaign.id, status: ApplicationStatus.PENDING },
+        data: { status: ApplicationStatus.REJECTED },
+      });
+      // Verrou pris avant le rejet : une candidature concurrente attend et voit le nouveau statut
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.campaignApplication.updateMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('keeps pending applications when the campaign stays open', async () => {
+      prisma.campaign.update.mockResolvedValue(campaign);
+
+      await service.update(
+        campaign.id,
+        { status: CampaignStatus.OPEN },
+        gameMaster.id,
+      );
+
+      expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removeMember', () => {
+    beforeEach(() => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        gameMasterId: gameMaster.id,
+      });
+      prisma.campaignMembership.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('throws ForbiddenException when the user is not the game master', async () => {
+      await expect(
+        service.removeMember(campaign.id, playerUser.id, playerUser.id),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.campaignMembership.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the user is not a player of the campaign', async () => {
+      // Aussi le cas d'un retrait concurrent : la membership a déjà disparu
+      prisma.campaignMembership.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.removeMember(campaign.id, playerUser.id, gameMaster.id),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.campaignApplication.updateMany).not.toHaveBeenCalled();
+      expect(prisma.sessionParticipant.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('only removes a PLAYER membership, never the game master', async () => {
+      await service.removeMember(campaign.id, playerUser.id, gameMaster.id);
+
+      expect(prisma.campaignMembership.deleteMany).toHaveBeenCalledWith({
+        where: {
+          campaignId: campaign.id,
+          userId: playerUser.id,
+          role: CampaignRole.PLAYER,
+        },
+      });
+    });
+
+    it('rejects the application and unregisters from upcoming sessions', async () => {
+      const before = Date.now();
+
+      await service.removeMember(campaign.id, playerUser.id, gameMaster.id);
+
+      expect(prisma.campaignApplication.updateMany).toHaveBeenCalledWith({
+        where: { campaignId: campaign.id, applicantId: playerUser.id },
+        data: { status: ApplicationStatus.REJECTED },
+      });
+      const [{ where }] = prisma.sessionParticipant.deleteMany.mock
+        .calls[0] as [
+        {
+          where: {
+            userId: string;
+            session: { campaignId: string; startsAt: { gte: Date } };
+          };
+        },
+      ];
+      expect(where.userId).toBe(playerUser.id);
+      expect(where.session.campaignId).toBe(campaign.id);
+      // Seules les séances à venir sont concernées
+      expect(where.session.startsAt.gte.getTime()).toBeGreaterThanOrEqual(
+        before,
+      );
     });
   });
 
@@ -288,7 +478,7 @@ describe('CampaignsService', () => {
       expect(prisma.campaign.delete).not.toHaveBeenCalled();
     });
 
-    it('deletes the campaign when the user is the game master', async () => {
+    it('deletes the campaign and its dependencies when the user is the game master', async () => {
       prisma.campaign.findUnique.mockResolvedValue({
         gameMasterId: gameMaster.id,
       });
@@ -296,9 +486,17 @@ describe('CampaignsService', () => {
 
       const result = await service.remove(campaign.id, gameMaster.id);
 
-      expect(prisma.campaign.findUnique).toHaveBeenCalledWith({
-        where: { id: campaign.id },
-        select: { gameMasterId: true },
+      const byCampaign = { where: { campaignId: campaign.id } };
+      expect(prisma.campaignApplication.deleteMany).toHaveBeenCalledWith(
+        byCampaign,
+      );
+      expect(prisma.campaignMembership.deleteMany).toHaveBeenCalledWith(
+        byCampaign,
+      );
+      expect(prisma.character.deleteMany).toHaveBeenCalledWith(byCampaign);
+      expect(prisma.session.updateMany).toHaveBeenCalledWith({
+        ...byCampaign,
+        data: { campaignId: null },
       });
       expect(prisma.campaign.delete).toHaveBeenCalledWith({
         where: { id: campaign.id },

@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { ApiError } from "@/api";
 import BackLink from "@/components/BackLink";
+import Button from "@/components/Button";
 import CampaignApplication from "@/components/CampaignApplication";
 import CampaignApplicationsManager from "@/components/CampaignApplicationsManager";
 import CampaignDescription from "@/components/CampaignDescription";
@@ -29,10 +31,27 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
   const { user } = useAuth();
   const isMember =
     !!user && !!campaign?.memberships?.some((m) => m.user.id === user.id);
+  const isGameMaster = !!campaign && user?.id === campaign.gameMasterId;
+  // Recharge les candidatures quand un joueur retiré voit la sienne refusée
+  const [applicationsKey, setApplicationsKey] = useState(0);
+
+  const handlePlayerRemoved = () => {
+    reload();
+    setApplicationsKey((key) => key + 1);
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
-      <BackLink href="/campaign-opened" label="Campagnes ouvertes" />
+      <div className="flex items-center justify-between gap-3">
+        <BackLink href="/campaign-opened" label="Campagnes ouvertes" />
+        {isGameMaster && (
+          <Button
+            content="Modifier"
+            variant="dark"
+            href={`/campaign-opened/${id}/edit`}
+          />
+        )}
+      </div>
 
       {isLoading ? (
         <p className="text-body text-muted">Chargement de la campagne…</p>
@@ -46,9 +65,14 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
             <CampaignDetailHeader campaign={campaign} />
             <CampaignDetailInfos campaign={campaign} />
             <CampaignDescription description={campaign.description} />
-            <CampaignPlayers campaign={campaign} />
-            {user?.id === campaign.gameMasterId ? (
+            <CampaignPlayers
+              campaign={campaign}
+              canManage={isGameMaster}
+              onRemoved={handlePlayerRemoved}
+            />
+            {isGameMaster ? (
               <CampaignApplicationsManager
+                key={applicationsKey}
                 campaignId={campaign.id}
                 onDecided={reload}
               />

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ApiError, campaignApi } from "@/api";
+import { ApiError, type Campaign, campaignApi } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import Select from "@/components/Select";
@@ -10,25 +10,46 @@ import Textarea from "@/components/Textarea";
 import useGameSystems from "@/hook/useGameSystems";
 import { EXPERIENCE_LEVEL_LABELS } from "@/utils/campaignLabels";
 import {
+  fromCampaign,
   initialValues,
   type TCampaignErrors,
   type TCampaignValues,
   type TStatus,
   toPayload,
+  toUpdatePayload,
   validate,
-} from "./campaignForm";
+} from "@/utils/campaignForm";
 
-// Une campagne en pause ou terminée n'a pas de sens à la création
 const STATUS_OPTIONS: { value: TStatus; label: string }[] = [
   { value: "OPEN", label: "Ouverte aux candidatures" },
   { value: "CLOSED", label: "Fermée (pas de recrutement)" },
+  { value: "PAUSED", label: "En pause" },
+  { value: "COMPLETED", label: "Terminée" },
 ];
 
-export default function CreateCampaignForm() {
+// Une campagne en pause ou terminée n'a pas de sens à la création
+const CREATE_STATUSES: TStatus[] = ["OPEN", "CLOSED"];
+
+const MAX_PLAYERS_BELOW_MEMBERS =
+  "Retirez d'abord des joueurs : la campagne en compte davantage.";
+
+type TCampaignForm = {
+  // Absente : création ; présente : édition de cette campagne
+  campaign?: Campaign;
+};
+
+export default function CampaignForm({ campaign }: TCampaignForm) {
   const router = useRouter();
   const { gameSystems, isLoading, error: gameSystemsError } = useGameSystems();
+  const isEdit = campaign !== undefined;
+  const statusOptions = isEdit
+    ? STATUS_OPTIONS
+    : STATUS_OPTIONS.filter((option) => CREATE_STATUSES.includes(option.value));
+  const playersCount = campaign?.memberships?.length ?? 0;
 
-  const [values, setValues] = useState<TCampaignValues>(initialValues);
+  const [values, setValues] = useState<TCampaignValues>(() =>
+    campaign ? fromCampaign(campaign) : initialValues,
+  );
   const [errors, setErrors] = useState<TCampaignErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,26 +69,46 @@ export default function CreateCampaignForm() {
     setFormError(null);
 
     const validationErrors = validate(values);
+    // Le back refuse aussi, mais on évite l'aller-retour quand on connaît les joueurs
+    if (
+      !validationErrors.maxPlayers &&
+      values.maxPlayers &&
+      Number(values.maxPlayers) < playersCount
+    ) {
+      validationErrors.maxPlayers = MAX_PLAYERS_BELOW_MEMBERS;
+    }
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
 
     setIsSubmitting(true);
     try {
-      const campaign = await campaignApi.createCampaign(toPayload(values));
-      router.push(`/campaign-opened/${campaign.id}`);
+      const saved = campaign
+        ? await campaignApi.updateCampaign(toUpdatePayload(values), campaign.id)
+        : await campaignApi.createCampaign(toPayload(values));
+      router.push(`/campaign-opened/${saved.id}`);
     } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.status === 404 &&
-        error.message.includes("Game System")
-      ) {
+      if (error instanceof ApiError && error.code === "GAME_SYSTEM_NOT_FOUND") {
         setErrors({
           gameSystemId: "Ce système de jeu n'existe plus.",
         });
+      } else if (isEdit && error instanceof ApiError && error.status === 404) {
+        // Seul autre 404 possible en édition : la campagne a été supprimée entre-temps
+        setFormError("Cette campagne n'existe plus.");
+      } else if (
+        error instanceof ApiError &&
+        error.code === "MAX_PLAYERS_BELOW_MEMBERS"
+      ) {
+        setErrors({ maxPlayers: MAX_PLAYERS_BELOW_MEMBERS });
       } else if (error instanceof ApiError && error.status === 400) {
         setFormError(`Données invalides : ${error.message}`);
+      } else if (error instanceof ApiError && error.status === 403) {
+        setFormError("Seul le MJ peut modifier cette campagne.");
       } else {
-        setFormError("La création de la campagne a échoué.");
+        setFormError(
+          isEdit
+            ? "La modification de la campagne a échoué."
+            : "La création de la campagne a échoué.",
+        );
       }
       setIsSubmitting(false);
     }
@@ -114,8 +155,13 @@ export default function CreateCampaignForm() {
           name="status"
           value={values.status}
           onChange={handleChange}
+          hint={
+            isEdit && values.status !== "OPEN"
+              ? "Les candidatures en attente seront refusées."
+              : undefined
+          }
         >
-          {STATUS_OPTIONS.map((option) => (
+          {statusOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -181,9 +227,23 @@ export default function CreateCampaignForm() {
       )}
 
       <div className="flex justify-end gap-3">
-        <Button content="Annuler" variant="dark" href="/campaign-opened" />
         <Button
-          content={isSubmitting ? "Création en cours…" : "Créer la campagne"}
+          content="Annuler"
+          variant="dark"
+          href={
+            campaign ? `/campaign-opened/${campaign.id}` : "/campaign-opened"
+          }
+        />
+        <Button
+          content={
+            isEdit
+              ? isSubmitting
+                ? "Enregistrement…"
+                : "Enregistrer"
+              : isSubmitting
+                ? "Création en cours…"
+                : "Créer la campagne"
+          }
           variant="gold"
           type="submit"
           disabled={isSubmitting}
