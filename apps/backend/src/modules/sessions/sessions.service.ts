@@ -410,6 +410,26 @@ export class SessionsService {
     });
   }
 
+  // Suppression définitive, réservée aux brouillons : jamais publiés, ils n'ont
+  // été vus par aucun joueur. Une séance publiée s'annule (POST /cancel) pour
+  // que ses participants gardent la trace de l'annulation.
+  async remove(id: string, userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      // Statut relu sous verrou : une publication concurrente n'est pas supprimée
+      const current = await this.lockOwned(tx, id, userId);
+      if (current.status !== SessionStatus.DRAFT) {
+        throw new ConflictException({
+          message: 'Only a draft can be deleted, cancel the session instead',
+          code: 'SESSION_NOT_DRAFT',
+        });
+      }
+
+      // Pas de cascade en base : la participation du MJ part avant la séance
+      await tx.sessionParticipant.deleteMany({ where: { sessionId: id } });
+      await tx.session.delete({ where: { id } });
+    });
+  }
+
   // Réintégration par le MJ d'un joueur retiré : il repasse en attente et doit
   // reconfirmer, la limite de places étant alors vérifiée (voir respond).
   async reinstateParticipant(id: string, playerId: string, userId: string) {
@@ -523,9 +543,8 @@ export class SessionsService {
     }
   }
 
-  // Verrouille la séance et vérifie que l'utilisateur peut encore la modifier.
-  // L'état renvoyé est celui du dernier commit : toute décision s'y fonde.
-  private async lockModifiable(
+  // Verrouille la séance et vérifie que l'utilisateur en est le MJ.
+  private async lockOwned(
     tx: Prisma.TransactionClient,
     id: string,
     userId: string,
@@ -541,9 +560,20 @@ export class SessionsService {
     }
     if (current.gameMasterId !== userId) {
       throw new ForbiddenException(
-        'Only the game master can modify this session',
+        'Only the game master can manage this session',
       );
     }
+    return current;
+  }
+
+  // Verrouille la séance et vérifie que l'utilisateur peut encore la modifier.
+  // L'état renvoyé est celui du dernier commit : toute décision s'y fonde.
+  private async lockModifiable(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ): Promise<LockedSession> {
+    const current = await this.lockOwned(tx, id, userId);
     if (STATUS_TRANSITIONS[current.status].length === 0) {
       throw new ConflictException({
         message: `A ${current.status.toLowerCase()} session cannot be modified`,

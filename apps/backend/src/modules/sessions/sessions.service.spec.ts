@@ -28,10 +28,12 @@ describe('SessionsService', () => {
       count: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
     sessionParticipant: {
       count: jest.Mock;
       updateMany: jest.Mock;
+      deleteMany: jest.Mock;
       findUnique: jest.Mock;
       upsert: jest.Mock;
     };
@@ -78,11 +80,13 @@ describe('SessionsService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         update: jest.fn().mockResolvedValue({ id: 'session-1' }),
+        delete: jest.fn().mockResolvedValue({ id: 'session-1' }),
         create: jest.fn().mockResolvedValue({ id: 'session-1' }),
       },
       sessionParticipant: {
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUnique: jest.fn().mockResolvedValue(null),
         upsert: jest.fn((args: { create: { role: string; status: string } }) =>
           Promise.resolve({
@@ -1219,6 +1223,86 @@ describe('SessionsService', () => {
       ).rejects.toMatchObject({
         response: { code: 'SESSION_ALREADY_STARTED' },
       });
+    });
+  });
+
+  describe('remove', () => {
+    const sessionId = 'session-1';
+    const draft = {
+      status: SessionStatus.DRAFT,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: null,
+      maxPlayers: null,
+    };
+    const locked = (session: object | null) => {
+      prisma.$queryRaw.mockReset();
+      prisma.$queryRaw.mockResolvedValueOnce(session ? [session] : []);
+    };
+
+    beforeEach(() => locked(draft));
+
+    it('deletes a draft and its participations, under the session lock', async () => {
+      await expect(
+        service.remove(sessionId, gameMasterId),
+      ).resolves.toBeUndefined();
+
+      expect(prisma.sessionParticipant.deleteMany).toHaveBeenCalledWith({
+        where: { sessionId },
+      });
+      expect(prisma.session.delete).toHaveBeenCalledWith({
+        where: { id: sessionId },
+      });
+      const lockOrder = prisma.$queryRaw.mock.invocationCallOrder[0];
+      expect(
+        prisma.sessionParticipant.deleteMany.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(lockOrder);
+      expect(prisma.session.delete.mock.invocationCallOrder[0]).toBeGreaterThan(
+        prisma.sessionParticipant.deleteMany.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('deletes a draft whose date has passed', async () => {
+      locked({ ...draft, startsAt: new Date('2020-01-10T18:00:00.000Z') });
+
+      await service.remove(sessionId, gameMasterId);
+
+      expect(prisma.session.delete).toHaveBeenCalled();
+    });
+
+    it.each([
+      SessionStatus.PUBLISHED,
+      SessionStatus.CANCELLED,
+      SessionStatus.COMPLETED,
+    ])('rejects a %s session', async (status) => {
+      locked({ ...draft, status });
+
+      await expect(
+        service.remove(sessionId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'SESSION_NOT_DRAFT' } });
+      expect(prisma.session.delete).not.toHaveBeenCalled();
+    });
+
+    it('forbids a user who is not the game master of a published session', async () => {
+      locked({ ...draft, status: SessionStatus.PUBLISHED });
+
+      await expect(
+        service.remove(sessionId, 'someone-else'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each([
+      ['a missing session', null],
+      ['the draft of another game master', draft],
+    ])('throws NotFoundException for %s', async (_, session) => {
+      locked(session);
+
+      await expect(
+        service.remove(sessionId, 'someone-else'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.session.delete).not.toHaveBeenCalled();
     });
   });
 });
