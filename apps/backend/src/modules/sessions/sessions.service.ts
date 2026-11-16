@@ -17,6 +17,7 @@ import { coversRange, overlapsWhere, TimeRange } from '../locations/time-range';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
 import { UpdateSessionDto } from './dto/update-session.dto';
+import { RespondParticipationDto } from './dto/respond-participation.dto';
 import { lockLocation } from './location-lock';
 import { LockedSession, lockSession } from './session-lock';
 import {
@@ -324,6 +325,133 @@ export class SessionsService {
         data: { status: SessionStatus.CANCELLED },
       });
     });
+  }
+
+  // Réponse d'un joueur : il confirme (rejoint) ou décline la séance.
+  // One-shot publié : ouvert à tous dans la limite des places.
+  // Séance de campagne : réservée aux joueurs de la campagne.
+  async respond(id: string, dto: RespondParticipationDto, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const session = await this.lockJoinable(tx, id, userId);
+
+      const where = { sessionId_userId: { sessionId: id, userId } };
+      const select = { role: true, status: true } as const;
+      const existing = await tx.sessionParticipant.findUnique({
+        where,
+        select,
+      });
+      if (!existing) {
+        await this.assertCanJoin(tx, session, userId, dto.status);
+      }
+
+      // Même réponse qu'avant (double clic) : rien à faire
+      if (existing?.status === dto.status) {
+        return existing;
+      }
+
+      if (
+        dto.status === ParticipationStatus.CONFIRMED &&
+        session.maxPlayers != null
+      ) {
+        await this.assertSeatAvailable(tx, id, session.maxPlayers);
+      }
+
+      return tx.sessionParticipant.upsert({
+        where,
+        create: {
+          sessionId: id,
+          userId,
+          role: SessionParticipantRole.PLAYER,
+          status: dto.status,
+        },
+        update: { status: dto.status },
+        select,
+      });
+    });
+  }
+
+  // Verrouille la séance et vérifie qu'un joueur peut encore y répondre.
+  // Places et statut relus sous verrou : deux confirmations simultanées pour
+  // la dernière place, ou une baisse de maxPlayers, ne peuvent pas la dépasser
+  private async lockJoinable(
+    tx: Prisma.TransactionClient,
+    id: string,
+    userId: string,
+  ): Promise<LockedSession> {
+    const session = await lockSession(tx, id);
+    if (!session) {
+      throw new NotFoundException(`Session with id ${id} not found`);
+    }
+    if (session.gameMasterId === userId) {
+      throw new ConflictException({
+        message: 'The game master always takes part in the session',
+        code: 'GAME_MASTER_PARTICIPATION',
+      });
+    }
+    // Brouillon : 404 comme en lecture, pour ne pas révéler qu'il existe
+    if (session.status === SessionStatus.DRAFT) {
+      throw new NotFoundException(`Session with id ${id} not found`);
+    }
+    if (session.status !== SessionStatus.PUBLISHED) {
+      throw new ConflictException({
+        message: `A ${session.status.toLowerCase()} session cannot be joined`,
+        code: 'SESSION_CLOSED',
+      });
+    }
+    if (session.startsAt <= new Date()) {
+      throw new ConflictException({
+        message: 'A session that has started cannot be joined',
+        code: 'SESSION_ALREADY_STARTED',
+      });
+    }
+    return session;
+  }
+
+  // Sans participation existante : seul un joueur de la campagne peut répondre
+  // à une séance de campagne, et on ne décline pas un one-shot qu'on n'a pas rejoint
+  private async assertCanJoin(
+    tx: Prisma.TransactionClient,
+    session: { campaignId: string | null },
+    userId: string,
+    status: ParticipationStatus,
+  ) {
+    if (session.campaignId) {
+      const member = await tx.campaignMembership.findFirst({
+        where: {
+          campaignId: session.campaignId,
+          userId,
+          role: CampaignRole.PLAYER,
+        },
+        select: { id: true },
+      });
+      if (!member) {
+        throw new ForbiddenException({
+          message: 'Only the players of the campaign can join its sessions',
+          code: 'NOT_A_CAMPAIGN_PLAYER',
+        });
+      }
+    } else if (status === ParticipationStatus.DECLINED) {
+      throw new NotFoundException({
+        message: 'You do not take part in this session',
+        code: 'PARTICIPATION_NOT_FOUND',
+      });
+    }
+  }
+
+  private async assertSeatAvailable(
+    tx: Prisma.TransactionClient,
+    sessionId: string,
+    maxPlayers: number,
+  ) {
+    const confirmed = await tx.sessionParticipant.count({
+      where: confirmedPlayersOf(sessionId),
+    });
+    if (confirmed >= maxPlayers) {
+      throw new ConflictException({
+        message: 'The session is full',
+        code: 'SESSION_FULL',
+      });
+    }
   }
 
   // Verrouille la séance et vérifie que l'utilisateur peut encore la modifier.

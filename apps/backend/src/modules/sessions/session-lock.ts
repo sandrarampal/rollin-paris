@@ -7,6 +7,7 @@ export type LockedSession = {
   locationId: string;
   gameMasterId: string;
   campaignId: string | null;
+  maxPlayers: number | null;
 };
 
 // Verrouille la séance jusqu'à la fin de la transaction et renvoie son état à jour.
@@ -17,7 +18,7 @@ export async function lockSession(
   sessionId: string,
 ): Promise<LockedSession | undefined> {
   const [session] = await tx.$queryRaw<LockedSession[]>`
-    SELECT "status", "startsAt", "endsAt", "locationId", "gameMasterId", "campaignId"
+    SELECT "status", "startsAt", "endsAt", "locationId", "gameMasterId", "campaignId", "maxPlayers"
     FROM sessions WHERE id = ${sessionId} FOR UPDATE`;
   return session;
 }

@@ -21,7 +21,7 @@ describe('SessionsService', () => {
     gameSystem: { findUnique: jest.Mock };
     campaign: { findUnique: jest.Mock };
     locationAvailability: { findMany: jest.Mock };
-    campaignMembership: { findMany: jest.Mock };
+    campaignMembership: { findMany: jest.Mock; findFirst: jest.Mock };
     session: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -29,7 +29,12 @@ describe('SessionsService', () => {
       create: jest.Mock;
       update: jest.Mock;
     };
-    sessionParticipant: { count: jest.Mock; updateMany: jest.Mock };
+    sessionParticipant: {
+      count: jest.Mock;
+      updateMany: jest.Mock;
+      findUnique: jest.Mock;
+      upsert: jest.Mock;
+    };
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
   };
@@ -64,7 +69,10 @@ describe('SessionsService', () => {
             slot('2030-01-10T18:00:00.000Z', '2030-01-10T22:00:00.000Z'),
           ]),
       },
-      campaignMembership: { findMany: jest.fn().mockResolvedValue([]) },
+      campaignMembership: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       session: {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
@@ -75,6 +83,13 @@ describe('SessionsService', () => {
       sessionParticipant: {
         count: jest.fn().mockResolvedValue(0),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn((args: { create: { role: string; status: string } }) =>
+          Promise.resolve({
+            role: args.create.role,
+            status: args.create.status,
+          }),
+        ),
       },
       // Transaction interactive : le callback reçoit le client mocké
       $transaction: jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
@@ -852,6 +867,184 @@ describe('SessionsService', () => {
         service.cancel(sessionId, 'someone-else'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(prisma.session.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('respond', () => {
+    const sessionId = 'session-1';
+    const playerId = 'player-1';
+    const published = {
+      status: SessionStatus.PUBLISHED,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: null as string | null,
+      maxPlayers: null as number | null,
+    };
+    const confirm = { status: ParticipationStatus.CONFIRMED };
+    const decline = { status: ParticipationStatus.DECLINED };
+    const locked = (session: object | null) => {
+      prisma.$queryRaw.mockReset();
+      prisma.$queryRaw.mockResolvedValueOnce(session ? [session] : []);
+    };
+
+    beforeEach(() => locked(published));
+
+    it('lets anyone join a published one-shot as a confirmed player', async () => {
+      const result = await service.respond(sessionId, confirm, playerId);
+
+      expect(prisma.sessionParticipant.upsert).toHaveBeenCalledWith({
+        where: { sessionId_userId: { sessionId, userId: playerId } },
+        create: {
+          sessionId,
+          userId: playerId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.CONFIRMED,
+        },
+        update: { status: ParticipationStatus.CONFIRMED },
+        select: { role: true, status: true },
+      });
+      expect(result).toEqual({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.CONFIRMED,
+      });
+      expect(prisma.campaignMembership.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('lets an invited player decline', async () => {
+      prisma.sessionParticipant.findUnique.mockResolvedValue({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.PENDING,
+      });
+
+      await service.respond(sessionId, decline, playerId);
+
+      expect(prisma.sessionParticipant.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: { status: ParticipationStatus.DECLINED },
+        }) as object,
+      );
+      expect(prisma.sessionParticipant.count).not.toHaveBeenCalled();
+    });
+
+    it('returns the participation unchanged when the answer is the same', async () => {
+      const participation = {
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.CONFIRMED,
+      };
+      prisma.sessionParticipant.findUnique.mockResolvedValue(participation);
+
+      await expect(service.respond(sessionId, confirm, playerId)).resolves.toBe(
+        participation,
+      );
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+    });
+
+    it('rejects declining a one-shot the user does not take part in', async () => {
+      await expect(
+        service.respond(sessionId, decline, playerId),
+      ).rejects.toMatchObject({
+        response: { code: 'PARTICIPATION_NOT_FOUND' },
+      });
+    });
+
+    it('counts the confirmed players under the session lock and rejects when full', async () => {
+      locked({ ...published, maxPlayers: 2 });
+      prisma.sessionParticipant.count.mockResolvedValue(2);
+
+      await expect(
+        service.respond(sessionId, confirm, playerId),
+      ).rejects.toMatchObject({ response: { code: 'SESSION_FULL' } });
+      expect(prisma.sessionParticipant.count).toHaveBeenCalledWith({
+        where: {
+          sessionId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.CONFIRMED,
+        },
+      });
+      expect(
+        prisma.sessionParticipant.count.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(prisma.$queryRaw.mock.invocationCallOrder[0]);
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+    });
+
+    it('accepts the last seat', async () => {
+      locked({ ...published, maxPlayers: 2 });
+      prisma.sessionParticipant.count.mockResolvedValue(1);
+
+      await service.respond(sessionId, confirm, playerId);
+
+      expect(prisma.sessionParticipant.upsert).toHaveBeenCalled();
+    });
+
+    describe('campaign session', () => {
+      beforeEach(() => locked({ ...published, campaignId: 'campaign-1' }));
+
+      it('lets a player of the campaign without invitation join', async () => {
+        prisma.campaignMembership.findFirst.mockResolvedValue({ id: 'm-1' });
+
+        await service.respond(sessionId, confirm, playerId);
+
+        expect(prisma.campaignMembership.findFirst).toHaveBeenCalledWith({
+          where: {
+            campaignId: 'campaign-1',
+            userId: playerId,
+            role: CampaignRole.PLAYER,
+          },
+          select: { id: true },
+        });
+        expect(prisma.sessionParticipant.upsert).toHaveBeenCalled();
+      });
+
+      it('forbids users outside the campaign', async () => {
+        await expect(
+          service.respond(sessionId, confirm, 'outsider'),
+        ).rejects.toMatchObject({
+          response: { code: 'NOT_A_CAMPAIGN_PLAYER' },
+        });
+        expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+      });
+    });
+
+    it('rejects the game master', async () => {
+      await expect(
+        service.respond(sessionId, decline, gameMasterId),
+      ).rejects.toMatchObject({
+        response: { code: 'GAME_MASTER_PARTICIPATION' },
+      });
+    });
+
+    it.each([
+      ['a missing session', null],
+      ['a draft', { ...published, status: SessionStatus.DRAFT }],
+    ])('throws NotFoundException for %s', async (_, session) => {
+      locked(session);
+
+      await expect(
+        service.respond(sessionId, confirm, playerId),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it.each([SessionStatus.CANCELLED, SessionStatus.COMPLETED])(
+      'rejects a %s session',
+      async (status) => {
+        locked({ ...published, status });
+
+        await expect(
+          service.respond(sessionId, confirm, playerId),
+        ).rejects.toMatchObject({ response: { code: 'SESSION_CLOSED' } });
+      },
+    );
+
+    it('rejects a session that has started', async () => {
+      locked({ ...published, startsAt: new Date('2020-01-10T18:00:00.000Z') });
+
+      await expect(
+        service.respond(sessionId, confirm, playerId),
+      ).rejects.toMatchObject({
+        response: { code: 'SESSION_ALREADY_STARTED' },
+      });
     });
   });
 });

@@ -14,6 +14,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
 import { UpdateSessionDto } from './dto/update-session.dto';
+import { RespondParticipationDto } from './dto/respond-participation.dto';
 import { SessionsService } from './sessions.service';
 
 @ApiTags('sessions')
@@ -63,5 +64,14 @@ export class SessionsController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.sessionsService.cancel(id, userId);
+  }
+
+  @Put(':id/participation')
+  respond(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() respondParticipationDto: RespondParticipationDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.respond(id, respondParticipationDto, userId);
   }
 }

@@ -1,3 +1,4 @@
+import { ParticipationStatus } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SessionsController } from './sessions.controller';
 import { SessionsService } from './sessions.service';
@@ -11,6 +12,7 @@ describe('SessionsController', () => {
     findOne: jest.Mock;
     update: jest.Mock;
     cancel: jest.Mock;
+    respond: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -20,6 +22,7 @@ describe('SessionsController', () => {
       findOne: jest.fn(),
       update: jest.fn(),
       cancel: jest.fn(),
+      respond: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -78,5 +81,19 @@ describe('SessionsController', () => {
       id: 'session-1',
     });
     expect(sessionsService.cancel).toHaveBeenCalledWith('session-1', 'gm-1');
+  });
+
+  it('respond delegates to SessionsService.respond with the current user', async () => {
+    const dto = { status: ParticipationStatus.CONFIRMED };
+    sessionsService.respond.mockResolvedValue(dto);
+
+    await expect(
+      controller.respond('session-1', dto, 'player-1'),
+    ).resolves.toBe(dto);
+    expect(sessionsService.respond).toHaveBeenCalledWith(
+      'session-1',
+      dto,
+      'player-1',
+    );
   });
 });
