@@ -6,24 +6,11 @@ import {
 import { SessionStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { FindAvailabilitiesQueryDto } from './dto/find-availabilities-query.dto';
+import { overlaps, overlapsWhere, TimeRange } from './time-range';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_RANGE_DAYS = 30;
 const MAX_RANGE_DAYS = 90;
-
-interface TimeRange {
-  startsAt: Date;
-  endsAt: Date;
-}
-
-// Half-open ranges: touching ends do not overlap. Keep both shapes in sync.
-const overlaps = (a: TimeRange, b: TimeRange) =>
-  a.startsAt < b.endsAt && a.endsAt > b.startsAt;
-
-const overlapsWhere = (range: TimeRange) => ({
-  startsAt: { lt: range.endsAt },
-  endsAt: { gt: range.startsAt },
-});
 
 export function resolvePeriod(
   query: FindAvailabilitiesQueryDto,
