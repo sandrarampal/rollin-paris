@@ -75,17 +75,19 @@ model Location {
   @@map("locations")
 }
 
-// One row per available time slot on a given date (a location can have
-// several separate slots the same day, e.g. 19h-20h and 21h-23h).
+// One row per available time slot (a location can have several separate
+// slots the same day, e.g. 19h-20h and 21h-23h). Stored as absolute instants
+// (UTC) like Session.startsAt/endsAt, so a session can be checked against a
+// slot directly, including slots that run past midnight.
 model LocationAvailability {
-  id        String   @id @default(uuid())
-  date      DateTime @db.Date
-  startTime String
-  endTime   String
+  id       String   @id @default(uuid())
+  startsAt DateTime
+  endsAt   DateTime
 
   location   Location @relation(fields: [locationId], references: [id])
   locationId String
 
+  @@index([locationId, startsAt])
   @@map("location_availabilities")
 }
 
@@ -259,6 +261,8 @@ enum ParticipationStatus {
   CONFIRMED
   DECLINED
   CANCELLED
+  // Retiré par le MJ : le joueur ne peut plus revenir de lui-même
+  REMOVED
 }
 
 model SessionParticipant {

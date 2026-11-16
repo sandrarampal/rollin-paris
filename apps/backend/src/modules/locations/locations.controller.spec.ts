@@ -7,6 +7,7 @@ describe('LocationsController', () => {
   let locationsService: {
     findAll: jest.Mock;
     findOne: jest.Mock;
+    findAvailabilities: jest.Mock;
   };
 
   const location = {
@@ -23,6 +24,7 @@ describe('LocationsController', () => {
     locationsService = {
       findAll: jest.fn(),
       findOne: jest.fn(),
+      findAvailabilities: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -53,5 +55,18 @@ describe('LocationsController', () => {
 
     expect(locationsService.findOne).toHaveBeenCalledWith(location.id);
     expect(result).toBe(location);
+  });
+
+  it('findAvailabilities delegates to LocationsService.findAvailabilities', async () => {
+    const query = { from: new Date('2026-11-20T00:00:00.000Z') };
+    locationsService.findAvailabilities.mockResolvedValue([]);
+
+    const result = await controller.findAvailabilities(location.id, query);
+
+    expect(locationsService.findAvailabilities).toHaveBeenCalledWith(
+      location.id,
+      query,
+    );
+    expect(result).toEqual([]);
   });
 });

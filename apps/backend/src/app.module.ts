@@ -11,6 +11,7 @@ import { GameSystemsModule } from './modules/game-systems/game-systems.module';
 import { CharactersModule } from './modules/characters/characters.module';
 import { CampaignQuestionsModule } from './modules/campaign-questions/campaign-questions.module';
 import { CampaignApplicationsModule } from './modules/campaign-applications/campaign-applications.module';
+import { SessionsModule } from './modules/sessions/sessions.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { CampaignApplicationsModule } from './modules/campaign-applications/camp
     CampaignQuestionsModule,
     CampaignApplicationsModule,
     GameSystemsModule,
+    SessionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
