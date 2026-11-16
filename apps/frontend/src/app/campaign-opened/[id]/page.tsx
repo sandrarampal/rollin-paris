@@ -1,9 +1,6 @@
 import { notFound } from "next/navigation";
+import { isUuid } from "@/utils/uuid";
 import CampaignOpenedDetail from "./CampaignOpenedDetail";
-
-// Même format que celui attendu par le ParseUUIDPipe du back
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function CampaignOpenedPage({
   params,
@@ -14,7 +11,7 @@ export default async function CampaignOpenedPage({
 
   // Un identifiant mal formé ne peut correspondre à aucune campagne : inutile
   // d'appeler l'API, et un 400 du back reste réservé aux vraies erreurs.
-  if (!UUID_REGEX.test(id)) notFound();
+  if (!isUuid(id)) notFound();
 
   return <CampaignOpenedDetail id={id} />;
 }

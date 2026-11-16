@@ -1,7 +1,10 @@
+import type { Campaign } from "@/api";
 import {
+  fromCampaign,
   initialValues,
   type TCampaignValues,
   toPayload,
+  toUpdatePayload,
   validate,
 } from "./campaignForm";
 
@@ -22,9 +25,12 @@ describe("validate", () => {
     expect(Object.keys(errors).sort()).toEqual(["gameSystemId", "name"]);
   });
 
-  it.each(["", "a", "  a  "])("refuse le nom %j (moins de 2 caractères)", (name) => {
-    expect(validate({ ...validValues, name }).name).toBeDefined();
-  });
+  it.each(["", "a", "  a  "])(
+    "refuse le nom %j (moins de 2 caractères)",
+    (name) => {
+      expect(validate({ ...validValues, name }).name).toBeDefined();
+    },
+  );
 
   it("accepte un nom de 2 caractères", () => {
     expect(validate({ ...validValues, name: "ab" }).name).toBeUndefined();
@@ -99,5 +105,71 @@ describe("toPayload", () => {
       toPayload({ ...validValues, sessionDurationHours: "1.33" })
         .averageSessionDuration,
     ).toBe(80);
+  });
+});
+
+describe("fromCampaign", () => {
+  const campaign: Campaign = {
+    id: "c-1",
+    name: "Strahd",
+    description: null,
+    status: "PAUSED",
+    maxPlayers: 4,
+    averageSessionDuration: 210,
+    experienceLevel: null,
+    gameMasterId: "gm-1",
+    gameSystemId: "system-1",
+  };
+
+  it("convertit la campagne en valeurs de formulaire", () => {
+    expect(fromCampaign(campaign)).toEqual({
+      name: "Strahd",
+      gameSystemId: "system-1",
+      status: "PAUSED",
+      experienceLevel: "",
+      maxPlayers: "4",
+      sessionDurationHours: "3.5",
+      description: "",
+    });
+  });
+
+  it("laisse vides les champs numériques non renseignés", () => {
+    const values = fromCampaign({
+      ...campaign,
+      maxPlayers: null,
+      averageSessionDuration: null,
+    });
+    expect(values.maxPlayers).toBe("");
+    expect(values.sessionDurationHours).toBe("");
+  });
+});
+
+describe("toUpdatePayload", () => {
+  it("envoie null pour les champs optionnels vidés", () => {
+    expect(toUpdatePayload(validValues)).toEqual({
+      name: "La Malédiction de Strahd",
+      gameSystemId: "system-1",
+      status: "OPEN",
+      description: null,
+      experienceLevel: null,
+      maxPlayers: null,
+      averageSessionDuration: null,
+    });
+  });
+
+  it("conserve les valeurs renseignées", () => {
+    const payload = toUpdatePayload({
+      ...validValues,
+      maxPlayers: "3",
+      sessionDurationHours: "2",
+      description: "Desc",
+      experienceLevel: "EXPERT",
+    });
+    expect(payload).toMatchObject({
+      maxPlayers: 3,
+      averageSessionDuration: 120,
+      description: "Desc",
+      experienceLevel: "EXPERT",
+    });
   });
 });

@@ -1,4 +1,8 @@
-import type { CreateCampaignPayload } from "@/api/campaign";
+import type { Campaign } from "@/api";
+import type {
+  CreateCampaignPayload,
+  UpdateCampaignPayload,
+} from "@/api/campaign";
 import type { ExperienceLevel } from "@/utils/campaignLabels";
 
 export type TStatus = CreateCampaignPayload["status"];
@@ -67,5 +71,33 @@ export const toPayload = (values: TCampaignValues): CreateCampaignPayload => {
       ),
     }),
     ...(description && { description }),
+  };
+};
+
+// Pré-remplit le formulaire d'édition (durée stockée en minutes, saisie en heures)
+export const fromCampaign = (campaign: Campaign): TCampaignValues => ({
+  name: campaign.name,
+  gameSystemId: campaign.gameSystemId,
+  status: campaign.status,
+  experienceLevel: campaign.experienceLevel ?? "",
+  maxPlayers: campaign.maxPlayers?.toString() ?? "",
+  sessionDurationHours:
+    campaign.averageSessionDuration != null
+      ? String(campaign.averageSessionDuration / 60)
+      : "",
+  description: campaign.description ?? "",
+});
+
+// En édition, un champ optionnel vidé est envoyé à null pour être effacé en base
+export const toUpdatePayload = (
+  values: TCampaignValues,
+): UpdateCampaignPayload => {
+  const payload = toPayload(values);
+  return {
+    ...payload,
+    description: payload.description ?? null,
+    experienceLevel: payload.experienceLevel ?? null,
+    maxPlayers: payload.maxPlayers ?? null,
+    averageSessionDuration: payload.averageSessionDuration ?? null,
   };
 };

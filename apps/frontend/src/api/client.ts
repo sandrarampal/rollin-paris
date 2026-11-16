@@ -3,7 +3,11 @@ const ACCESS_TOKEN_KEY = "accessToken";
 
 // Codes métier renvoyés par le back dans le corps des erreurs 409
 export type ApiErrorCode =
-  "ALREADY_APPLIED" | "ALREADY_MEMBER" | "ALREADY_DECIDED" | "CAMPAIGN_FULL";
+  | "ALREADY_APPLIED"
+  | "ALREADY_MEMBER"
+  | "ALREADY_DECIDED"
+  | "CAMPAIGN_FULL"
+  | "MAX_PLAYERS_BELOW_MEMBERS";
 
 export class ApiError extends Error {
   constructor(

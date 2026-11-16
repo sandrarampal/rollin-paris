@@ -1,9 +1,16 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { CampaignRole, ExperienceLevel, Prisma } from '@prisma/client';
+import {
+  ApplicationStatus,
+  CampaignRole,
+  CampaignStatus,
+  ExperienceLevel,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Campaign } from './campaign.interface';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
@@ -85,15 +92,7 @@ export class CampaignsService {
       );
     }
 
-    const gameSystem = await this.prisma.gameSystem.findUnique({
-      where: { id: createCampaignDto.gameSystemId },
-    });
-
-    if (!gameSystem) {
-      throw new NotFoundException(
-        `Game System with id ${createCampaignDto.gameSystemId} not found`,
-      );
-    }
+    await this.assertGameSystemExists(createCampaignDto.gameSystemId);
 
     return this.prisma.campaign.create({
       data: { ...createCampaignDto, gameMasterId },
@@ -106,15 +105,91 @@ export class CampaignsService {
     userId: string,
   ) {
     await this.assertIsGameMaster(id, userId);
-    return this.prisma.campaign.update({
-      where: { id },
-      data: updateCampaignDto,
+
+    const { gameSystemId, maxPlayers, status } = updateCampaignDto;
+    if (gameSystemId) {
+      await this.assertGameSystemExists(gameSystemId);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      if (maxPlayers != null) {
+        // Verrou sur la campagne : une acceptation concurrente ne peut pas dépasser la nouvelle limite
+        await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${id} FOR UPDATE`;
+        const players = await tx.campaignMembership.count({
+          where: { campaignId: id, ...ACCEPTED_PLAYER },
+        });
+        if (players > maxPlayers) {
+          throw new ConflictException({
+            message: `The campaign already has ${players} players`,
+            code: 'MAX_PLAYERS_BELOW_MEMBERS',
+          });
+        }
+      }
+
+      // Une campagne qui ne recrute plus rejette les candidatures en attente
+      if (status && status !== CampaignStatus.OPEN) {
+        await tx.campaignApplication.updateMany({
+          where: { campaignId: id, status: ApplicationStatus.PENDING },
+          data: { status: ApplicationStatus.REJECTED },
+        });
+      }
+
+      return tx.campaign.update({ where: { id }, data: updateCampaignDto });
     });
+  }
+
+  async removeMember(campaignId: string, memberId: string, userId: string) {
+    await this.assertIsGameMaster(campaignId, userId);
+
+    const membership = await this.prisma.campaignMembership.findUnique({
+      where: { campaignId_userId: { campaignId, userId: memberId } },
+      select: { id: true, role: true },
+    });
+    if (!membership || membership.role !== CampaignRole.PLAYER) {
+      throw new NotFoundException(
+        `Player with id ${memberId} not found in this campaign`,
+      );
+    }
+
+    // Sa candidature passe à refusée : elle ne s'affiche plus comme acceptée et il ne peut pas recandidater.
+    // Ses personnages sont conservés.
+    await this.prisma.$transaction([
+      this.prisma.campaignMembership.delete({ where: { id: membership.id } }),
+      this.prisma.campaignApplication.updateMany({
+        where: { campaignId, applicantId: memberId },
+        data: { status: ApplicationStatus.REJECTED },
+      }),
+    ]);
   }
 
   async remove(id: string, userId: string) {
     await this.assertIsGameMaster(id, userId);
-    return this.prisma.campaign.delete({ where: { id } });
+
+    // Pas de cascade en base (hors questions) : on nettoie les dépendances avant la campagne.
+    // Les sessions peuvent exister sans campagne : elles sont seulement détachées.
+    const [, , , , deleted] = await this.prisma.$transaction([
+      this.prisma.campaignApplication.deleteMany({ where: { campaignId: id } }),
+      this.prisma.campaignMembership.deleteMany({ where: { campaignId: id } }),
+      this.prisma.character.deleteMany({ where: { campaignId: id } }),
+      this.prisma.session.updateMany({
+        where: { campaignId: id },
+        data: { campaignId: null },
+      }),
+      this.prisma.campaign.delete({ where: { id } }),
+    ]);
+    return deleted;
+  }
+
+  private async assertGameSystemExists(gameSystemId: string) {
+    const gameSystem = await this.prisma.gameSystem.findUnique({
+      where: { id: gameSystemId },
+    });
+
+    if (!gameSystem) {
+      throw new NotFoundException(
+        `Game System with id ${gameSystemId} not found`,
+      );
+    }
   }
 
   private async assertIsGameMaster(campaignId: string, userId: string) {
