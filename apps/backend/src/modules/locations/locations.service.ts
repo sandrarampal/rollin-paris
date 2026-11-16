@@ -15,7 +15,7 @@ export class LocationsService {
     const location = await this.prisma.location.findUnique({
       where: { id },
       include: {
-        availabilities: { orderBy: [{ date: 'asc' }, { startTime: 'asc' }] },
+        availabilities: { orderBy: { startsAt: 'asc' } },
       },
     });
 

@@ -68,7 +68,7 @@ describe('LocationsService', () => {
         where: { id: location.id },
         include: {
           availabilities: {
-            orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+            orderBy: { startsAt: 'asc' },
           },
         },
       });

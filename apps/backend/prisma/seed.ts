@@ -167,6 +167,39 @@ const availabilities = [
   id: `00000000-0000-4000-8002-${String(index + 1).padStart(12, '0')}`,
 }));
 
+// Builds the instant matching a Paris wall-clock time ("HH:MM"), `dayOffset`
+// days after `from`, whatever the server's own timezone and DST.
+function parisDateTime(from: Date, dayOffset: number, time: string): Date {
+  const [hours, minutes] = time.split(':').map(Number);
+  const wallClockAsUtc = Date.UTC(
+    from.getUTCFullYear(),
+    from.getUTCMonth(),
+    from.getUTCDate() + dayOffset,
+    hours,
+    minutes,
+  );
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Paris',
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+  }).formatToParts(new Date(wallClockAsUtc));
+  const part = (type: string) =>
+    Number(parts.find((p) => p.type === type)!.value);
+  const parisAsUtc = Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+  );
+  // Paris offset at that moment = parisAsUtc - wallClockAsUtc.
+  return new Date(wallClockAsUtc - (parisAsUtc - wallClockAsUtc));
+}
+
 // Each player belongs to the campaign; stats follow the campaign's game system.
 const characters = [
   {
@@ -412,21 +445,21 @@ async function main() {
   }
 
   const today = new Date();
-  for (const { location, dayOffset, ...availability } of availabilities) {
-    const data = {
-      ...availability,
-      // @db.Date column: keep only the day, at UTC midnight.
-      date: new Date(
-        Date.UTC(
-          today.getUTCFullYear(),
-          today.getUTCMonth(),
-          today.getUTCDate() + dayOffset,
-        ),
-      ),
-      locationId: locations[location].id,
-    };
+  for (const {
+    location,
+    dayOffset,
+    startTime,
+    endTime,
+    id,
+  } of availabilities) {
+    const startsAt = parisDateTime(today, dayOffset, startTime);
+    let endsAt = parisDateTime(today, dayOffset, endTime);
+    // A slot ending at or before its start runs past midnight.
+    if (endsAt <= startsAt)
+      endsAt = parisDateTime(today, dayOffset + 1, endTime);
+    const data = { startsAt, endsAt, locationId: locations[location].id };
     await prisma.locationAvailability.upsert({
-      where: { id: availability.id },
+      where: { id },
       update: data,
       create: data,
     });
