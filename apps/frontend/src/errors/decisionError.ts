@@ -10,7 +10,9 @@ export function getDecisionErrorMessage(error: unknown): string {
       if (error.code === "ALREADY_MEMBER") {
         return "Ce joueur est déjà membre de la campagne.";
       }
-      return "Cette candidature a déjà été traitée. Rechargez la page.";
+      if (error.code === "ALREADY_DECIDED") {
+        return "Cette candidature a déjà été traitée. Rechargez la page.";
+      }
     }
     if (error.status === 403) {
       return "Seul le MJ peut traiter cette candidature.";

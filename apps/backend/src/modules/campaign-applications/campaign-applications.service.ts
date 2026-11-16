@@ -8,6 +8,7 @@ import {
   ApplicationStatus,
   CampaignRole,
   CampaignStatus,
+  Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -130,47 +131,50 @@ export class CampaignApplicationsService {
       throw alreadyDecidedError();
     }
 
-    const update = this.prisma.campaignApplication.update({
+    const updateArgs = {
       // Filtrer sur PENDING rend la vérification atomique : si une décision concurrente passe avant, l'update échoue en P2025
       where: { id, status: ApplicationStatus.PENDING },
       data: { status },
       include: applicantSelect,
-    });
-
-    if (status === ApplicationStatus.REJECTED) {
-      try {
-        return await update;
-      } catch (error) {
-        throw this.toDecisionError(error);
-      }
-    }
-
-    await this.assertNotFull(
-      application.campaignId,
-      application.campaign.maxPlayers,
-    );
+    };
 
     try {
-      const [accepted] = await this.prisma.$transaction([
-        update,
-        this.prisma.campaignMembership.create({
+      if (status === ApplicationStatus.REJECTED) {
+        return await this.prisma.campaignApplication.update(updateArgs);
+      }
+
+      const { campaignId, applicantId } = application;
+      const { maxPlayers } = application.campaign;
+      return await this.prisma.$transaction(async (tx) => {
+        if (maxPlayers) {
+          // Verrou sur la campagne : deux acceptations concurrentes comptent les places l'une après l'autre
+          await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${campaignId} FOR UPDATE`;
+        }
+        await this.assertNotFull(campaignId, maxPlayers, tx);
+
+        const accepted = await tx.campaignApplication.update(updateArgs);
+        await tx.campaignMembership.create({
           data: {
-            campaign: { connect: { id: application.campaignId } },
-            user: { connect: { id: application.applicantId } },
+            campaign: { connect: { id: campaignId } },
+            user: { connect: { id: applicantId } },
           },
-        }),
-      ]);
-      return accepted;
+        });
+        return accepted;
+      });
     } catch (error) {
       throw this.toDecisionError(error);
     }
   }
 
   // maxPlayers null ou 0 : pas de limite de places
-  private async assertNotFull(campaignId: string, maxPlayers: number | null) {
+  private async assertNotFull(
+    campaignId: string,
+    maxPlayers: number | null,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     if (!maxPlayers) return;
 
-    const players = await this.prisma.campaignMembership.count({
+    const players = await db.campaignMembership.count({
       where: { campaignId, role: CampaignRole.PLAYER },
     });
     if (players >= maxPlayers) {

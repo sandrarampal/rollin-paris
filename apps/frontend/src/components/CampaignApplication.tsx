@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { campaignApi, type Campaign } from "@/api";
+import { ApiError, campaignApi, type Campaign } from "@/api";
 import Button from "@/components/Button";
 import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
 import Textarea from "@/components/Textarea";
@@ -38,6 +38,15 @@ export default function CampaignApplication({
       setIsSent(true);
       close();
     } catch (submitError) {
+      // Candidature déjà existante (ex. envoyée avant un rechargement) : même état que si on venait de l'envoyer
+      if (
+        submitError instanceof ApiError &&
+        submitError.code === "ALREADY_APPLIED"
+      ) {
+        setIsSent(true);
+        close();
+        return;
+      }
       setError(getApplicationErrorMessage(submitError));
     } finally {
       setIsSubmitting(false);
@@ -61,7 +70,11 @@ export default function CampaignApplication({
       <Button
         content="S'inscrire à la campagne"
         variant="gold"
-        onClick={() => setIsOpen(true)}
+        onClick={() => {
+          // Une erreur arrivée après fermeture ne doit pas s'afficher à la réouverture
+          setError(null);
+          setIsOpen(true);
+        }}
       />
 
       <Modal

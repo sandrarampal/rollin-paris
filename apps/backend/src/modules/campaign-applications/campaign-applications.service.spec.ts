@@ -29,6 +29,7 @@ describe('CampaignApplicationsService', () => {
       update: jest.Mock;
     };
     $transaction: jest.Mock;
+    $queryRaw: jest.Mock;
   };
 
   const applicantId = 'applicant-1';
@@ -54,7 +55,11 @@ describe('CampaignApplicationsService', () => {
         findUnique: jest.fn(),
         update: jest.fn(),
       },
-      $transaction: jest.fn((ops: unknown[]) => Promise.all(ops)),
+      // Transaction interactive : le callback reçoit le client mocké
+      $transaction: jest.fn((callback: (tx: unknown) => Promise<unknown>) =>
+        callback(prisma),
+      ),
+      $queryRaw: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -269,10 +274,11 @@ describe('CampaignApplicationsService', () => {
       expect(prisma.campaignMembership.count).toHaveBeenCalledWith({
         where: { campaignId, role: CampaignRole.PLAYER },
       });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.campaignApplication.update).not.toHaveBeenCalled();
+      expect(prisma.campaignMembership.create).not.toHaveBeenCalled();
     });
 
-    it('accepts when there is a seat left', async () => {
+    it('accepts when there is a seat left, counting under a campaign lock', async () => {
       prisma.campaignApplication.findUnique.mockResolvedValue({
         ...pending,
         campaign: { gameMasterId, maxPlayers: 4 },
@@ -280,7 +286,11 @@ describe('CampaignApplicationsService', () => {
       prisma.campaignMembership.count.mockResolvedValue(3);
 
       await service.updateStatus(applicationId, accept, gameMasterId);
-      expect(prisma.$transaction).toHaveBeenCalled();
+      expect(prisma.$queryRaw).toHaveBeenCalled();
+      expect(prisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        prisma.campaignMembership.count.mock.invocationCallOrder[0],
+      );
+      expect(prisma.campaignMembership.create).toHaveBeenCalled();
     });
 
     it.each([null, 0])(
@@ -293,6 +303,7 @@ describe('CampaignApplicationsService', () => {
 
         await service.updateStatus(applicationId, accept, gameMasterId);
         expect(prisma.campaignMembership.count).not.toHaveBeenCalled();
+        expect(prisma.$queryRaw).not.toHaveBeenCalled();
         expect(prisma.$transaction).toHaveBeenCalled();
       },
     );

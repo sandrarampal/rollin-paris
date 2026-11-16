@@ -33,8 +33,11 @@ const DECISION_LABELS: Record<
 // Vue MJ : liste des candidatures d'une campagne et décision
 export default function CampaignApplicationsManager({
   campaignId,
+  onDecided,
 }: {
   campaignId: string;
+  // Appelé après une décision, pour rafraîchir joueurs et places restantes
+  onDecided?: () => void;
 }) {
   const { data, isLoading, error } = useApiResource(
     campaignId,
@@ -50,6 +53,15 @@ export default function CampaignApplicationsManager({
   } | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const open = (
+    application: CampaignApplicationWithApplicant,
+    status: ApplicationDecision,
+  ) => {
+    // Une erreur arrivée après fermeture ne doit pas s'afficher à la réouverture
+    setDecisionError(null);
+    setPending({ application, status });
+  };
 
   const close = () => {
     setPending(null);
@@ -67,6 +79,7 @@ export default function CampaignApplicationsManager({
       );
       setDecided((previous) => ({ ...previous, [updated.id]: updated }));
       close();
+      if (updated.status === "ACCEPTED") onDecided?.();
     } catch (submitError) {
       setDecisionError(getDecisionErrorMessage(submitError));
     } finally {
@@ -139,16 +152,12 @@ export default function CampaignApplicationsManager({
                       <Button
                         content="Refuser"
                         variant="dark"
-                        onClick={() =>
-                          setPending({ application, status: "REJECTED" })
-                        }
+                        onClick={() => open(application, "REJECTED")}
                       />
                       <Button
                         content="Accepter"
                         variant="gold"
-                        onClick={() =>
-                          setPending({ application, status: "ACCEPTED" })
-                        }
+                        onClick={() => open(application, "ACCEPTED")}
                       />
                     </div>
                   )}

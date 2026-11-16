@@ -10,7 +10,9 @@ export function getApplicationErrorMessage(error: unknown): string {
       if (error.code === "CAMPAIGN_FULL") {
         return "Cette campagne est complète.";
       }
-      return "Vous avez déjà candidaté à cette campagne.";
+      if (error.code === "ALREADY_APPLIED") {
+        return "Vous avez déjà candidaté à cette campagne.";
+      }
     }
     if (error.status === 403) {
       return "Cette campagne n'accepte pas de candidatures.";

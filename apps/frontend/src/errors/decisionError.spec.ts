@@ -24,6 +24,7 @@ describe("getDecisionErrorMessage", () => {
       "Seul le MJ peut traiter cette candidature.",
     ],
     [new ApiError(404, "Not found"), "Cette candidature n'existe plus."],
+    [new ApiError(409, "Conflict"), "La décision n'a pas pu être enregistrée."],
     [new Error("network"), "La décision n'a pas pu être enregistrée."],
   ])("maps %p", (error, expected) => {
     expect(getDecisionErrorMessage(error)).toBe(expected);

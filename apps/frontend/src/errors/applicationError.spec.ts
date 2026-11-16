@@ -32,6 +32,7 @@ describe("getApplicationErrorMessage", () => {
       new ApiError(409, "This campaign is already full", "CAMPAIGN_FULL"),
       "Cette campagne est complète.",
     ],
+    [new ApiError(409, "Conflict"), "L'envoi de la candidature a échoué."],
     [new Error("network"), "L'envoi de la candidature a échoué."],
   ])("maps %p", (error, expected) => {
     expect(getApplicationErrorMessage(error)).toBe(expected);
