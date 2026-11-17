@@ -73,6 +73,12 @@ export interface SessionParticipation {
   status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "REMOVED";
 }
 
+// Réponse d'un joueur à une séance (PUT /sessions/:id/participation)
+export type ParticipationResponse = Extract<
+  SessionParticipation["status"],
+  "CONFIRMED" | "DECLINED"
+>;
+
 // Séance telle que renvoyée par la liste (GET /sessions)
 export interface SessionSummary {
   id: string;
@@ -98,6 +104,21 @@ export interface SessionSummary {
   };
   // null si l'utilisateur ne participe pas à la séance
   myParticipation: SessionParticipation | null;
+}
+
+// Séance détaillée (GET /sessions/:id)
+export interface SessionDetail extends Omit<SessionSummary, "location"> {
+  location: {
+    id: string;
+    name: string;
+    address: string;
+    city: string;
+    postalCode: string | null;
+  };
+  // Participants actifs ; le MJ voit aussi les joueurs retirés
+  participants: (SessionParticipation & {
+    user: { id: string; pseudo: string; avatarUrl: string | null };
+  })[];
 }
 
 export interface Paginated<T> {

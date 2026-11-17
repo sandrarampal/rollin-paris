@@ -87,6 +87,12 @@ export const formatSessionSeats = (seats: SessionSummary["seats"]): string => {
   return `${seats.confirmed} joueur${seats.confirmed > 1 ? "s" : ""} confirmé${seats.confirmed > 1 ? "s" : ""}`;
 };
 
+// Même règle que isActive côté back : invité ou inscrit, il occupe la séance
+export const isActiveParticipation = ({
+  status,
+}: Pick<SessionParticipation, "status">): boolean =>
+  status === "PENDING" || status === "CONFIRMED";
+
 export const getParticipationLabel = ({
   role,
   status,

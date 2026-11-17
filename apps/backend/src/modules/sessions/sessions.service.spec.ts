@@ -19,6 +19,7 @@ describe('SessionsService', () => {
   let service: SessionsService;
   let prisma: {
     gameSystem: { findUnique: jest.Mock };
+    user: { findUnique: jest.Mock };
     campaign: { findUnique: jest.Mock };
     locationAvailability: { findMany: jest.Mock };
     campaignMembership: { findMany: jest.Mock; findFirst: jest.Mock };
@@ -62,6 +63,7 @@ describe('SessionsService', () => {
       gameSystem: {
         findUnique: jest.fn().mockResolvedValue({ id: 'system-1' }),
       },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'player-1' }) },
       campaign: { findUnique: jest.fn() },
       // Un créneau 18h-22h qui contient la séance 18h-21h
       locationAvailability: {
@@ -394,6 +396,7 @@ describe('SessionsService', () => {
           gameSystemId: undefined,
         },
         {},
+        {},
       ]);
     });
 
@@ -503,6 +506,22 @@ describe('SessionsService', () => {
           },
         ],
       });
+    });
+
+    it.each([
+      [true, null],
+      [false, { not: null }],
+    ])('filters oneShot=%p on campaignId %p', async (oneShot, campaignId) => {
+      await service.findAll({ oneShot }, userId);
+
+      expect(whereOf()).toContainEqual({ campaignId });
+    });
+
+    it('rejects oneShot=true with a campaignId', async () => {
+      await expect(
+        service.findAll({ oneShot: true, campaignId: 'campaign-1' }, userId),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.session.findMany).not.toHaveBeenCalled();
     });
 
     it('rejects a period where to is not after from', async () => {
@@ -1102,21 +1121,19 @@ describe('SessionsService', () => {
         expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
       });
 
-      it('forbids an invited player who left the campaign from confirming', async () => {
+      it('lets a player invited by the game master confirm without being in the campaign', async () => {
         prisma.sessionParticipant.findUnique.mockResolvedValue({
           role: SessionParticipantRole.PLAYER,
           status: ParticipationStatus.PENDING,
         });
 
-        await expect(
-          service.respond(sessionId, confirm, playerId),
-        ).rejects.toMatchObject({
-          response: { code: 'NOT_A_CAMPAIGN_PLAYER' },
-        });
-        expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+        await service.respond(sessionId, confirm, playerId);
+
+        expect(prisma.campaignMembership.findFirst).not.toHaveBeenCalled();
+        expect(prisma.sessionParticipant.upsert).toHaveBeenCalled();
       });
 
-      it('lets an invited player who left the campaign decline', async () => {
+      it('lets an invited player decline', async () => {
         prisma.sessionParticipant.findUnique.mockResolvedValue({
           role: SessionParticipantRole.PLAYER,
           status: ParticipationStatus.PENDING,
@@ -1179,6 +1196,90 @@ describe('SessionsService', () => {
       ).rejects.toMatchObject({
         response: { code: 'SESSION_ALREADY_STARTED' },
       });
+    });
+  });
+
+  describe('inviteParticipant', () => {
+    const sessionId = 'session-1';
+    const playerId = 'player-1';
+    const published = {
+      status: SessionStatus.PUBLISHED,
+      startsAt,
+      endsAt,
+      locationId,
+      gameMasterId,
+      campaignId: 'campaign-1',
+      maxPlayers: null,
+    };
+
+    beforeEach(() => {
+      prisma.$queryRaw.mockReset();
+      prisma.$queryRaw.mockResolvedValueOnce([published]);
+    });
+
+    it('adds the player as pending, even outside the campaign', async () => {
+      await expect(
+        service.inviteParticipant(sessionId, playerId, gameMasterId),
+      ).resolves.toEqual({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.PENDING,
+      });
+      expect(prisma.sessionParticipant.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: { status: ParticipationStatus.PENDING },
+        }) as object,
+      );
+      expect(prisma.campaignMembership.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('re-invites a player who declined', async () => {
+      prisma.sessionParticipant.findUnique.mockResolvedValue({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.DECLINED,
+      });
+
+      await service.inviteParticipant(sessionId, playerId, gameMasterId);
+
+      expect(prisma.sessionParticipant.upsert).toHaveBeenCalled();
+    });
+
+    it('rejects a user who already takes part in the session', async () => {
+      prisma.sessionParticipant.findUnique.mockResolvedValue({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.CONFIRMED,
+      });
+
+      await expect(
+        service.inviteParticipant(sessionId, playerId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'ALREADY_PARTICIPANT' } });
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a removed player, who must be reinstated instead', async () => {
+      prisma.sessionParticipant.findUnique.mockResolvedValue({
+        role: SessionParticipantRole.PLAYER,
+        status: ParticipationStatus.REMOVED,
+      });
+
+      await expect(
+        service.inviteParticipant(sessionId, playerId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'PLAYER_REMOVED' } });
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
+    });
+
+    it('throws USER_NOT_FOUND for an unknown user', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.inviteParticipant(sessionId, playerId, gameMasterId),
+      ).rejects.toMatchObject({ response: { code: 'USER_NOT_FOUND' } });
+    });
+
+    it('forbids a user who is not the game master', async () => {
+      await expect(
+        service.inviteParticipant(sessionId, playerId, 'someone-else'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.sessionParticipant.upsert).not.toHaveBeenCalled();
     });
   });
 

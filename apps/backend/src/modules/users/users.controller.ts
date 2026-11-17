@@ -1,6 +1,15 @@
-import { Controller, Body, Delete, Get, HttpCode, Put } from '@nestjs/common';
+import {
+  Controller,
+  Body,
+  Delete,
+  Get,
+  HttpCode,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { SearchUsersQueryDto } from './dto/search-users-query.dto';
 import type { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -14,6 +23,11 @@ export class UsersController {
   @Get()
   findAll() {
     return this.usersService.findAll();
+  }
+
+  @Get('search')
+  search(@Query() { pseudo }: SearchUsersQueryDto) {
+    return this.usersService.search(pseudo);
   }
 
   @Get('me')

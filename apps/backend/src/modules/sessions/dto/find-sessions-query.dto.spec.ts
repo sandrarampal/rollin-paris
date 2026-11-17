@@ -12,18 +12,20 @@ describe('FindSessionsQueryDto', () => {
     expect(parse({}).errors).toEqual([]);
   });
 
-  it.each([
-    ['true', true],
-    ['false', false],
-  ])('turns participating=%s into %p', (value, expected) => {
-    const { dto, errors } = parse({ participating: value });
+  describe.each(['participating', 'oneShot'] as const)('%s', (key) => {
+    it.each([
+      ['true', true],
+      ['false', false],
+    ])('turns %s into %p', (value, expected) => {
+      const { dto, errors } = parse({ [key]: value });
 
-    expect(errors).toEqual([]);
-    expect(dto.participating).toBe(expected);
-  });
+      expect(errors).toEqual([]);
+      expect(dto[key]).toBe(expected);
+    });
 
-  it('rejects other participating values', () => {
-    expect(parse({ participating: 'yes' }).errors).toEqual(['participating']);
+    it('rejects other values', () => {
+      expect(parse({ [key]: 'yes' }).errors).toEqual([key]);
+    });
   });
 
   it('rejects an invalid date, uuid or status', () => {

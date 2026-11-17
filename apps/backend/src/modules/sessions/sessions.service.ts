@@ -111,6 +111,7 @@ export class SessionsService {
       startsFrom,
       status,
       participating,
+      oneShot,
       take = 20,
       skip = 0,
     } = query;
@@ -119,6 +120,10 @@ export class SessionsService {
     }
     if (to && startsFrom && to <= startsFrom) {
       throw new BadRequestException('to must be after startsFrom');
+    }
+    // Un one-shot n'a pas de campagne : la combinaison ne renverrait jamais rien
+    if (oneShot && query.campaignId) {
+      throw new BadRequestException('oneShot=true excludes campaignId');
     }
 
     const where: Prisma.SessionWhereInput = {
@@ -146,6 +151,9 @@ export class SessionsService {
               ],
             }
           : {},
+        oneShot === undefined
+          ? {}
+          : { campaignId: oneShot ? null : { not: null } },
       ],
     };
 
@@ -363,7 +371,7 @@ export class SessionsService {
 
   // Réponse d'un joueur : il confirme (rejoint) ou décline la séance.
   // One-shot publié : ouvert à tous dans la limite des places.
-  // Séance de campagne : réservée aux joueurs de la campagne.
+  // Séance de campagne : réservée aux joueurs de la campagne et aux invités du MJ.
   async respond(id: string, dto: RespondParticipationDto, userId: string) {
     return this.prisma.$transaction(async (tx) => {
       const session = await this.lockJoinable(tx, id, userId);
@@ -387,12 +395,10 @@ export class SessionsService {
         return existing;
       }
 
-      // Séance de campagne : l'appartenance est revérifiée à chaque confirmation,
-      // un joueur invité puis sorti de la campagne ne peut plus prendre de place
-      if (
-        !existing ||
-        (session.campaignId && dto.status === ParticipationStatus.CONFIRMED)
-      ) {
+      // Une participation existante vaut invitation (par le MJ, ou à la création
+      // pour les joueurs de la campagne) ; un joueur retiré de la campagne perd
+      // les siennes (voir CampaignsService.removeMember)
+      if (!existing) {
         await this.assertCanJoin(tx, session, userId, dto.status);
       }
 
@@ -412,6 +418,60 @@ export class SessionsService {
           status: dto.status,
         },
         update: { status: dto.status },
+        select,
+      });
+    });
+  }
+
+  // Invitation d'un joueur par le MJ : il est inscrit en attente et peut alors
+  // confirmer, même s'il ne fait pas partie de la campagne de la séance.
+  // Un joueur qui a décliné ou annulé peut être réinvité, pas un joueur retiré
+  async inviteParticipant(id: string, playerId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockModifiable(tx, id, userId);
+
+      const player = await tx.user.findUnique({
+        where: { id: playerId },
+        select: { id: true },
+      });
+      if (!player) {
+        throw new NotFoundException({
+          message: `User with id ${playerId} not found`,
+          code: 'USER_NOT_FOUND',
+        });
+      }
+
+      const where = { sessionId_userId: { sessionId: id, userId: playerId } };
+      const select = { role: true, status: true } as const;
+      const existing = await tx.sessionParticipant.findUnique({
+        where,
+        select,
+      });
+      // Couvre aussi le MJ, toujours confirmé
+      if (existing && isActive(existing)) {
+        throw new ConflictException({
+          message: 'This user already takes part in the session',
+          code: 'ALREADY_PARTICIPANT',
+        });
+      }
+      // Un joueur retiré revient par la réintégration (reinstateParticipant),
+      // seule voie qui fait sortir une participation de REMOVED
+      if (existing?.status === ParticipationStatus.REMOVED) {
+        throw new ConflictException({
+          message: 'This player was removed, reinstate them instead',
+          code: 'PLAYER_REMOVED',
+        });
+      }
+
+      return tx.sessionParticipant.upsert({
+        where,
+        create: {
+          sessionId: id,
+          userId: playerId,
+          role: SessionParticipantRole.PLAYER,
+          status: ParticipationStatus.PENDING,
+        },
+        update: { status: ParticipationStatus.PENDING },
         select,
       });
     });
@@ -536,7 +596,7 @@ export class SessionsService {
     return session;
   }
 
-  // Seul un joueur de la campagne peut rejoindre une séance de campagne, et on
+  // Sans invitation, seul un joueur de la campagne peut rejoindre une séance de campagne, et on
   // ne décline pas un one-shot qu'on n'a pas rejoint
   private async assertCanJoin(
     tx: Prisma.TransactionClient,

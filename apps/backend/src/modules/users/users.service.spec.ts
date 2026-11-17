@@ -73,6 +73,21 @@ describe('UsersService', () => {
     });
   });
 
+  describe('search', () => {
+    it('searches pseudos without exposing emails', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+
+      await service.search('bru');
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith({
+        where: { pseudo: { contains: 'bru', mode: 'insensitive' } },
+        select: { id: true, pseudo: true, avatarUrl: true },
+        orderBy: { pseudo: 'asc' },
+        take: 10,
+      });
+    });
+  });
+
   describe('findOne', () => {
     it('returns the user when found', async () => {
       prisma.user.findUnique.mockResolvedValue(safeUser);

@@ -5,7 +5,9 @@ import { useCallback, useMemo } from "react";
 import Button from "@/components/Button";
 import SessionCard from "@/components/SessionCard";
 import SessionFilters, {
+  parseKind,
   type SessionFiltersValue,
+  toOneShot,
 } from "@/components/SessionFilters";
 import useSessions from "@/hook/useSessions";
 import {
@@ -21,6 +23,7 @@ import { isUuid } from "@/utils/uuid";
 // filtre reçoive son paramètre
 const URL_PARAMS = {
   mine: "mine",
+  kind: "kind",
   gameSystemId: "gameSystemId",
   locationId: "locationId",
   fromDay: "from",
@@ -48,6 +51,7 @@ export default function SessionList() {
   const filters = useMemo<SessionFiltersValue>(
     () => ({
       mine: searchParams.get(URL_PARAMS.mine) === "1" || undefined,
+      kind: parseKind(searchParams.get(URL_PARAMS.kind)),
       gameSystemId: parseUuid(searchParams.get(URL_PARAMS.gameSystemId)),
       locationId: parseUuid(searchParams.get(URL_PARAMS.locationId)),
       fromDay: parseFromDay(searchParams.get(URL_PARAMS.fromDay)),
@@ -92,6 +96,7 @@ export default function SessionList() {
       gameSystemId: filters.gameSystemId,
       locationId: filters.locationId,
       participating: filters.mine,
+      oneShot: toOneShot(filters.kind),
     },
   );
 
