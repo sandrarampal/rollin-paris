@@ -28,8 +28,13 @@ describe('FindSessionsQueryDto', () => {
 
   it('rejects an invalid date, uuid or status', () => {
     expect(
-      parse({ from: 'demain', campaignId: 'abc', status: 'DONE' }).errors,
-    ).toEqual(['from', 'campaignId', 'status']);
+      parse({
+        from: 'demain',
+        startsFrom: 'bientôt',
+        campaignId: 'abc',
+        status: 'DONE',
+      }).errors,
+    ).toEqual(['from', 'startsFrom', 'campaignId', 'status']);
   });
 
   it('turns take and skip into numbers', () => {

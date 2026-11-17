@@ -34,6 +34,17 @@ export class FindSessionsQueryDto {
   @IsOptional()
   to?: Date;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description:
+      'Séances qui commencent à partir de cette date (ISO 8601), contrairement à `from` qui garde celles déjà commencées',
+  })
+  @Type(() => Date)
+  @IsDate({ message: '$property must be a valid ISO 8601 date' })
+  @IsOptional()
+  startsFrom?: Date;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsUUID()
   @IsOptional()

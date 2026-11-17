@@ -108,6 +108,7 @@ export class SessionsService {
     const {
       from = new Date(),
       to,
+      startsFrom,
       status,
       participating,
       take = 20,
@@ -116,6 +117,9 @@ export class SessionsService {
     if (to && to <= from) {
       throw new BadRequestException('to must be after from');
     }
+    if (to && startsFrom && to <= startsFrom) {
+      throw new BadRequestException('to must be after startsFrom');
+    }
 
     const where: Prisma.SessionWhereInput = {
       AND: [
@@ -123,7 +127,12 @@ export class SessionsService {
         {
           // Séances qui chevauchent [from, to] : celles en cours restent listées
           endsAt: { gt: from },
-          ...(to && { startsAt: { lt: to } }),
+          ...((to || startsFrom) && {
+            startsAt: {
+              ...(startsFrom && { gte: startsFrom }),
+              ...(to && { lt: to }),
+            },
+          }),
           status: status ?? { not: SessionStatus.CANCELLED },
           campaignId: query.campaignId,
           locationId: query.locationId,

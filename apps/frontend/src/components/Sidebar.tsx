@@ -1,6 +1,12 @@
 "use client";
 
-import { Dices, LayoutDashboard, Megaphone, Users } from "lucide-react";
+import {
+  CalendarDays,
+  Dices,
+  LayoutDashboard,
+  Megaphone,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import LogoutButton from "@/components/LogoutButton";
@@ -10,6 +16,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/campaign-opened", label: "Annonces", icon: Megaphone },
   { href: "/campaign-joined", label: "Mes campagnes", icon: Users },
+  { href: "/sessions", label: "Sessions", icon: CalendarDays },
   { href: "/game-systems", label: "Systèmes de jeu", icon: Dices },
 ];
 

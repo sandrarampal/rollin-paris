@@ -45,6 +45,22 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+type QueryValue = string | number | boolean | undefined;
+
+// Ajoute à `path` les paramètres renseignés de `query` ; undefined et ""
+// sont ignorés, mais 0 et false sont envoyés
+export function withQuery<Q extends { [K in keyof Q]: QueryValue }>(
+  path: string,
+  query: Q,
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query) as [string, QueryValue][]) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
+}
+
 export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
