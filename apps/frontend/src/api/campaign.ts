@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiFetch, withQuery } from "./client";
 import type {
   ApplicationDecision,
   Campaign,
@@ -47,12 +47,7 @@ export interface FindCampaignsQuery {
 export function getCampaigns(
   query: FindCampaignsQuery = {},
 ): Promise<Campaign[]> {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value) params.set(key, value);
-  }
-  const search = params.toString();
-  return apiFetch<Campaign[]>(`/campaigns${search ? `?${search}` : ""}`);
+  return apiFetch<Campaign[]>(withQuery("/campaigns", query));
 }
 
 export function getCampaign(id: string): Promise<Campaign> {

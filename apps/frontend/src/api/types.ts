@@ -55,3 +55,54 @@ export interface GameSystem {
   name: string;
   description?: string;
 }
+
+export interface Location {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  postalCode: string | null;
+  description: string | null;
+  capacity: number | null;
+}
+
+export type SessionStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+
+export interface SessionParticipation {
+  role: "GAME_MASTER" | "PLAYER";
+  status: "PENDING" | "CONFIRMED" | "DECLINED" | "CANCELLED" | "REMOVED";
+}
+
+// Séance telle que renvoyée par la liste (GET /sessions)
+export interface SessionSummary {
+  id: string;
+  title: string;
+  theme: string | null;
+  // Dates ISO 8601
+  startsAt: string;
+  endsAt: string;
+  maxPlayers: number | null;
+  status: SessionStatus;
+  locationNote: string | null;
+  gameSystem: { id: string; name: string };
+  location: { id: string; name: string; city: string };
+  gameMaster: { id: string; pseudo: string };
+  // null pour un one-shot
+  campaign: { id: string; name: string } | null;
+  seats: {
+    max: number | null;
+    confirmed: number;
+    pending: number;
+    // null si pas de limite de joueurs
+    remaining: number | null;
+  };
+  // null si l'utilisateur ne participe pas à la séance
+  myParticipation: SessionParticipation | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  take: number;
+  skip: number;
+}
