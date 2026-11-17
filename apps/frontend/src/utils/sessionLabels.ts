@@ -80,7 +80,10 @@ const formatTime = (date: Date) =>
   date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 // "20:00 – 23:30", ou avec la date de fin si la séance finit un autre jour
-export const formatTimeRange = (startsAt: string, endsAt: string): string => {
+export const formatTimeRange = (
+  startsAt: string | Date,
+  endsAt: string | Date,
+): string => {
   const start = new Date(startsAt);
   const end = new Date(endsAt);
   const endLabel =

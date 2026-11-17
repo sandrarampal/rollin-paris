@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { locationApi } from "@/api";
 import useApiResource from "@/hook/useApiResource";
 import { freeRanges, type TFreeRange } from "@/utils/freeRanges";
@@ -26,10 +25,9 @@ export default function LocationFreeSlots({
     locationApi.getAvailabilities,
   );
 
-  const days = useMemo(
-    () => groupByDay(freeRanges(data ?? []), (range) => range.startsAt),
-    [data],
-  );
+  // Recalculé à chaque rendu (pas de useMemo) : la coupe des créneaux passés
+  // suit l'heure courante, même si la page reste ouverte longtemps
+  const days = groupByDay(freeRanges(data ?? []), (range) => range.startsAt);
 
   if (isLoading) {
     return <p className="text-label text-muted">Chargement des créneaux…</p>;
@@ -70,10 +68,7 @@ export default function LocationFreeSlots({
                   onClick={() => onPick(range)}
                   className="rounded-sm border border-border-strong px-2 py-1 text-label text-foreground hover:border-gold hover:text-gold"
                 >
-                  {formatTimeRange(
-                    range.startsAt.toISOString(),
-                    range.endsAt.toISOString(),
-                  )}
+                  {formatTimeRange(range.startsAt, range.endsAt)}
                 </button>
               </li>
             ))}

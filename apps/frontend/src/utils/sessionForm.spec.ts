@@ -96,29 +96,38 @@ describe("toSubmitErrors", () => {
   it("rattache une erreur métier au champ concerné", () => {
     const error = new ApiError(409, "booked", "LOCATION_ALREADY_BOOKED");
 
-    expect(toSubmitErrors(error)).toEqual({
+    expect(toSubmitErrors(error, false)).toEqual({
       fields: { locationId: "Ce lieu est déjà réservé sur ce créneau." },
       form: null,
     });
   });
 
-  it("rattache un 403 au champ campagne", () => {
-    expect(toSubmitErrors(new ApiError(403, "forbidden")).fields).toHaveProperty(
-      "campaignId",
-    );
+  it("rattache un 403 au champ campagne pour une séance de campagne", () => {
+    expect(
+      toSubmitErrors(new ApiError(403, "forbidden"), true).fields,
+    ).toHaveProperty("campaignId");
+  });
+
+  it("affiche un 403 au niveau du formulaire pour un one-shot", () => {
+    expect(toSubmitErrors(new ApiError(403, "forbidden"), false)).toEqual({
+      fields: {},
+      form: "Vous n'avez pas le droit de créer cette séance.",
+    });
   });
 
   it("affiche le message du back pour un 400", () => {
-    expect(toSubmitErrors(new ApiError(400, "title too short"))).toEqual({
-      fields: {},
-      form: "Données invalides : title too short",
-    });
+    expect(toSubmitErrors(new ApiError(400, "title too short"), false)).toEqual(
+      {
+        fields: {},
+        form: "Données invalides : title too short",
+      },
+    );
   });
 
   it.each([new ApiError(500, "boom"), new TypeError("Failed to fetch")])(
     "renvoie un message générique pour %p",
     (error) => {
-      expect(toSubmitErrors(error)).toEqual({
+      expect(toSubmitErrors(error, false)).toEqual({
         fields: {},
         form: "La création de la séance a échoué.",
       });

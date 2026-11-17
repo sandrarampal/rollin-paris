@@ -59,21 +59,30 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
     ...initialValues,
     campaignId,
   });
-  // Campagne de l'URL dont on n'est pas MJ : traitée en one-shot, pour que
-  // l'état corresponde à ce qu'affiche le select. Gardée tant qu'on ne sait pas
+  const isLoadingMyCampaigns = isLoadingUser || isLoadingCampaigns;
+  const isMyCampaign = (id: string) =>
+    myCampaigns.some((campaign) => campaign.id === id);
+  // Campagne de l'URL dont on n'est pas MJ (ou liste en échec) : traitée en
+  // one-shot, pour que l'état corresponde à ce qu'affiche le select. Gardée
+  // tant qu'on ne sait pas
   const isCampaignUnknown =
-    !isLoadingUser &&
-    !isLoadingCampaigns &&
-    !campaignsError &&
+    !isLoadingMyCampaigns &&
     rawValues.campaignId !== "" &&
-    !myCampaigns.some((campaign) => campaign.id === rawValues.campaignId);
+    !isMyCampaign(rawValues.campaignId);
   const values = isCampaignUnknown
     ? { ...rawValues, campaignId: "" }
     : rawValues;
   const [errors, setErrors] = useState<TSessionErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Incrémenté après un refus lié au lieu : recharge les créneaux libres
+  const [slotsVersion, setSlotsVersion] = useState(0);
   const isOneShot = !values.campaignId;
+  // Annuler ne renvoie vers la campagne de l'URL que si on en est le MJ
+  const cancelHref =
+    campaignId && isMyCampaign(campaignId)
+      ? `/campaign-opened/${campaignId}`
+      : "/sessions";
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -87,18 +96,21 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
 
   const handlePickRange = ({ startsAt, endsAt }: TFreeRange) => {
     const date = toDateKey(startsAt);
+    // Une plage qui passe minuit ne tient pas sur une journée : fin à choisir
+    const endsSameDay = toDateKey(endsAt) === date;
     setValues((previous) => ({
       ...previous,
       date,
       startTime: toTimeKey(startsAt),
-      // Une plage qui passe minuit ne tient pas sur une journée : fin à choisir
-      endTime: toDateKey(endsAt) === date ? toTimeKey(endsAt) : "",
+      endTime: endsSameDay ? toTimeKey(endsAt) : "",
     }));
     setErrors((previous) => ({
       ...previous,
       date: undefined,
       startTime: undefined,
-      endTime: undefined,
+      endTime: endsSameDay
+        ? undefined
+        : "Ce créneau continue le lendemain : choisissez une fin avant minuit.",
       locationId: undefined,
     }));
   };
@@ -116,8 +128,9 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
       const session = await sessionApi.createSession(toPayload(values));
       router.push(`/sessions/${session.id}`);
     } catch (error) {
-      const { fields, form } = toSubmitErrors(error);
+      const { fields, form } = toSubmitErrors(error, !isOneShot);
       setErrors(fields);
+      if (fields.locationId) setSlotsVersion((version) => version + 1);
       setFormError(form);
       setIsSubmitting(false);
     }
@@ -141,8 +154,12 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
           name="campaignId"
           value={values.campaignId}
           onChange={handleChange}
-          disabled={isLoadingCampaigns}
-          error={errors.campaignId}
+          disabled={isLoadingMyCampaigns}
+          error={
+            campaignsError
+              ? "Impossible de charger vos campagnes"
+              : errors.campaignId
+          }
           hint={
             isOneShot
               ? undefined
@@ -232,6 +249,7 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
 
       {values.locationId && (
         <LocationFreeSlots
+          key={slotsVersion}
           locationId={values.locationId}
           onPick={handlePickRange}
         />
@@ -295,11 +313,7 @@ export default function SessionForm({ campaignId = "" }: TSessionForm) {
       )}
 
       <div className="flex justify-end gap-3">
-        <Button
-          content="Annuler"
-          variant="dark"
-          href={campaignId ? `/campaign-opened/${campaignId}` : "/sessions"}
-        />
+        <Button content="Annuler" variant="dark" href={cancelHref} />
         <Button
           content={isSubmitting ? "Création en cours…" : "Créer la séance"}
           variant="gold"

@@ -115,20 +115,28 @@ const FIELD_ERRORS: Partial<Record<ApiErrorCode, TSessionErrors>> = {
 export type TSubmitErrors = { fields: TSessionErrors; form: string | null };
 
 // Traduit l'échec de la création en erreurs de champ ou de formulaire
-export const toSubmitErrors = (error: unknown): TSubmitErrors => {
+export const toSubmitErrors = (
+  error: unknown,
+  isCampaignSession: boolean,
+): TSubmitErrors => {
   if (!(error instanceof ApiError)) {
     return { fields: {}, form: "La création de la séance a échoué." };
   }
   const fields = error.code && FIELD_ERRORS[error.code];
   if (fields) return { fields, form: null };
-  // Seul 403 possible à la création : la campagne appartient à un autre MJ
   if (error.status === 403) {
-    return {
-      fields: {
-        campaignId: "Seul le MJ de la campagne peut y créer une séance.",
-      },
-      form: null,
-    };
+    // Pour une séance de campagne : la campagne appartient à un autre MJ
+    return isCampaignSession
+      ? {
+          fields: {
+            campaignId: "Seul le MJ de la campagne peut y créer une séance.",
+          },
+          form: null,
+        }
+      : {
+          fields: {},
+          form: "Vous n'avez pas le droit de créer cette séance.",
+        };
   }
   if (error.status === 400) {
     return { fields: {}, form: `Données invalides : ${error.message}` };
