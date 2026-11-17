@@ -23,29 +23,39 @@ export const parseDateKey = (key: string): Date | null => {
 const addDays = (date: Date, days: number) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
-export type SessionDay = {
+// "HH:MM" en heure locale, même format que la valeur d'un <input type="time">
+export const toTimeKey = (date: Date): string =>
+  `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+export type Day<T> = {
   key: string;
   date: Date;
-  sessions: SessionSummary[];
+  items: T[];
 };
 
-// Regroupe par jour de début des séances déjà triées par date
-export const groupSessionsByDay = (
-  sessions: SessionSummary[],
-): SessionDay[] => {
-  const days: SessionDay[] = [];
-  for (const session of sessions) {
-    const start = new Date(session.startsAt);
+// Regroupe par jour de début des éléments déjà triés par date
+export const groupByDay = <T>(
+  items: T[],
+  getStart: (item: T) => Date,
+): Day<T>[] => {
+  const days: Day<T>[] = [];
+  for (const item of items) {
+    const start = getStart(item);
     const key = toDateKey(start);
     const last = days.at(-1);
     if (last?.key === key) {
-      last.sessions.push(session);
+      last.items.push(item);
     } else {
-      days.push({ key, date: start, sessions: [session] });
+      days.push({ key, date: start, items: [item] });
     }
   }
   return days;
 };
+
+export const groupSessionsByDay = (
+  sessions: SessionSummary[],
+): Day<SessionSummary>[] =>
+  groupByDay(sessions, (session) => new Date(session.startsAt));
 
 const capitalize = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1);

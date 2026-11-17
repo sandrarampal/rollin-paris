@@ -66,6 +66,15 @@ export interface Location {
   capacity: number | null;
 }
 
+// Créneau d'ouverture d'un lieu (dates ISO 8601) ; `bookings` : plages prises
+// par des séances non annulées, sans leur détail
+export interface LocationAvailability {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  bookings: { startsAt: string; endsAt: string }[];
+}
+
 export type SessionStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
 
 export interface SessionParticipation {

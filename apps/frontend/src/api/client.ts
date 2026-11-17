@@ -16,7 +16,11 @@ export type ApiErrorCode =
   | "REMOVED_FROM_SESSION"
   | "ALREADY_PARTICIPANT"
   | "PLAYER_REMOVED"
-  | "USER_NOT_FOUND";
+  | "USER_NOT_FOUND"
+  | "CAMPAIGN_NOT_FOUND"
+  | "LOCATION_NOT_FOUND"
+  | "OUTSIDE_LOCATION_AVAILABILITY"
+  | "LOCATION_ALREADY_BOOKED";
 
 export class ApiError extends Error {
   constructor(

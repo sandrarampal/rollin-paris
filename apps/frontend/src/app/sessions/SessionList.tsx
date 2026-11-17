@@ -104,13 +104,16 @@ export default function SessionList() {
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-display text-h1 font-bold text-gold">
-          Prochaines sessions
-        </h1>
-        <p className="text-lead text-muted">
-          Les séances à venir, jour par jour.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-h1 font-bold text-gold">
+            Prochaines sessions
+          </h1>
+          <p className="text-lead text-muted">
+            Les séances à venir, jour par jour.
+          </p>
+        </div>
+        <Button content="Nouvelle séance" variant="gold" href="/sessions/new" />
       </header>
 
       <SessionFilters value={filters} onChange={handleFiltersChange} />
@@ -161,7 +164,7 @@ export default function SessionList() {
                   {formatDayLabel(day.date)}
                 </h2>
                 <ul className="flex flex-col gap-4">
-                  {day.sessions.map((session) => (
+                  {day.items.map((session) => (
                     <li key={session.id}>
                       <SessionCard session={session} />
                     </li>

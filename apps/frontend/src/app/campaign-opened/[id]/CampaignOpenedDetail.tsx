@@ -45,11 +45,18 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
       <div className="flex items-center justify-between gap-3">
         <BackLink href="/campaign-opened" label="Campagnes ouvertes" />
         {isGameMaster && (
-          <Button
-            content="Modifier"
-            variant="dark"
-            href={`/campaign-opened/${id}/edit`}
-          />
+          <div className="flex gap-3">
+            <Button
+              content="Nouvelle séance"
+              variant="gold"
+              href={`/sessions/new?campaignId=${id}`}
+            />
+            <Button
+              content="Modifier"
+              variant="dark"
+              href={`/campaign-opened/${id}/edit`}
+            />
+          </div>
         )}
       </div>
 

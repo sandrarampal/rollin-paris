@@ -4,8 +4,25 @@ import type {
   ParticipationResponse,
   SessionDetail,
   SessionParticipation,
+  SessionStatus,
   SessionSummary,
 } from "./types";
+
+export interface CreateSessionPayload {
+  title: string;
+  theme?: string;
+  // Dates ISO 8601
+  startsAt: string;
+  endsAt: string;
+  maxPlayers?: number;
+  status: Extract<SessionStatus, "DRAFT" | "PUBLISHED">;
+  locationNote?: string;
+  locationId: string;
+  // Absent : one-shot
+  campaignId?: string;
+  // Obligatoire pour un one-shot ; hérité de la campagne sinon
+  gameSystemId?: string;
+}
 
 export interface FindSessionsQuery {
   // Dates ISO 8601 ; sans `from`, le back renvoie les séances en cours et à venir
@@ -27,6 +44,17 @@ export function getSessions(
   query: FindSessionsQuery = {},
 ): Promise<Paginated<SessionSummary>> {
   return apiFetch<Paginated<SessionSummary>>(withQuery("/sessions", query));
+}
+
+// Le MJ n'est pas envoyé : le back le déduit du token de l'utilisateur.
+// La réponse est la séance brute (sans relations) : seul l'id sert ensuite
+export function createSession(
+  payload: CreateSessionPayload,
+): Promise<{ id: string }> {
+  return apiFetch<{ id: string }>("/sessions", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }
 
 export function getSession(id: string): Promise<SessionDetail> {
