@@ -12,6 +12,10 @@ import {
   Min,
 } from 'class-validator';
 
+// Les query params arrivent en chaîne : "true" / "false" -> booléen
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
 export class FindSessionsQueryDto {
   @ApiPropertyOptional({
     type: String,
@@ -73,13 +77,20 @@ export class FindSessionsQueryDto {
     description:
       'true : uniquement les séances où l’utilisateur connecté est MJ ou participant (en attente ou confirmé)',
   })
-  // Les query params arrivent en chaîne : "true" / "false" -> booléen
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
+  @Transform(toBoolean)
   @IsBoolean()
   @IsOptional()
   participating?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'true : uniquement les one-shots ; false : uniquement les séances de campagne',
+  })
+  @Transform(toBoolean)
+  @IsBoolean()
+  @IsOptional()
+  oneShot?: boolean;
 
   @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
   @Type(() => Number)

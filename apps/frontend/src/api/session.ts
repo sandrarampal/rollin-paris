@@ -17,6 +17,8 @@ export interface FindSessionsQuery {
   locationId?: string;
   // true : uniquement les séances où l'utilisateur est MJ ou participant
   participating?: boolean;
+  // true : one-shots uniquement ; false : séances de campagne uniquement
+  oneShot?: boolean;
   take?: number;
   skip?: number;
 }

@@ -7,8 +7,22 @@ import useGameSystems from "@/hook/useGameSystems";
 import useLocations from "@/hook/useLocations";
 import { toDateKey } from "@/utils/sessionLabels";
 
+// Valeur du filtre « Type » -> paramètre `oneShot` du back
+const ONE_SHOT_BY_KIND = { oneshot: true, campaign: false } as const;
+
+export type SessionKind = keyof typeof ONE_SHOT_BY_KIND;
+
+export const parseKind = (value: string | null): SessionKind | undefined =>
+  value && Object.hasOwn(ONE_SHOT_BY_KIND, value)
+    ? (value as SessionKind)
+    : undefined;
+
+export const toOneShot = (kind?: SessionKind) =>
+  kind && ONE_SHOT_BY_KIND[kind];
+
 export type SessionFiltersValue = {
   mine?: boolean;
+  kind?: SessionKind;
   gameSystemId?: string;
   locationId?: string;
   fromDay?: string;
@@ -64,6 +78,21 @@ export default function SessionFilters({ value, onChange }: TSessionFilters) {
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <Select
+          label="Type"
+          value={value.kind ?? ""}
+          onChange={(event) =>
+            onChange({
+              ...value,
+              kind: parseKind(event.target.value),
+            })
+          }
+        >
+          <option value="">Tous les types</option>
+          <option value="oneshot">One-shots</option>
+          <option value="campaign">Séances de campagne</option>
+        </Select>
+
         <Select
           label="Système de jeu"
           value={value.gameSystemId ?? ""}

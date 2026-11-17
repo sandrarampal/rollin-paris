@@ -396,6 +396,7 @@ describe('SessionsService', () => {
           gameSystemId: undefined,
         },
         {},
+        {},
       ]);
     });
 
@@ -505,6 +506,22 @@ describe('SessionsService', () => {
           },
         ],
       });
+    });
+
+    it.each([
+      [true, null],
+      [false, { not: null }],
+    ])('filters oneShot=%p on campaignId %p', async (oneShot, campaignId) => {
+      await service.findAll({ oneShot }, userId);
+
+      expect(whereOf()).toContainEqual({ campaignId });
+    });
+
+    it('rejects oneShot=true with a campaignId', async () => {
+      await expect(
+        service.findAll({ oneShot: true, campaignId: 'campaign-1' }, userId),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.session.findMany).not.toHaveBeenCalled();
     });
 
     it('rejects a period where to is not after from', async () => {

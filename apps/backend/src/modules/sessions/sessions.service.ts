@@ -111,6 +111,7 @@ export class SessionsService {
       startsFrom,
       status,
       participating,
+      oneShot,
       take = 20,
       skip = 0,
     } = query;
@@ -119,6 +120,10 @@ export class SessionsService {
     }
     if (to && startsFrom && to <= startsFrom) {
       throw new BadRequestException('to must be after startsFrom');
+    }
+    // Un one-shot n'a pas de campagne : la combinaison ne renverrait jamais rien
+    if (oneShot && query.campaignId) {
+      throw new BadRequestException('oneShot=true excludes campaignId');
     }
 
     const where: Prisma.SessionWhereInput = {
@@ -146,6 +151,9 @@ export class SessionsService {
               ],
             }
           : {},
+        oneShot === undefined
+          ? {}
+          : { campaignId: oneShot ? null : { not: null } },
       ],
     };
 
