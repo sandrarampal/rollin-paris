@@ -76,6 +76,16 @@ export class SessionsController {
     return this.sessionsService.respond(id, respondParticipationDto, userId);
   }
 
+  @Post(':id/participants/:playerId')
+  @HttpCode(201)
+  inviteParticipant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('playerId', ParseUUIDPipe) playerId: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.sessionsService.inviteParticipant(id, playerId, userId);
+  }
+
   @Delete(':id/participants/:playerId')
   @HttpCode(204)
   removeParticipant(

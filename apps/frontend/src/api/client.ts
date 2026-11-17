@@ -8,7 +8,15 @@ export type ApiErrorCode =
   | "ALREADY_DECIDED"
   | "CAMPAIGN_FULL"
   | "MAX_PLAYERS_BELOW_MEMBERS"
-  | "GAME_SYSTEM_NOT_FOUND";
+  | "GAME_SYSTEM_NOT_FOUND"
+  | "SESSION_FULL"
+  | "SESSION_CLOSED"
+  | "SESSION_ALREADY_STARTED"
+  | "NOT_A_CAMPAIGN_PLAYER"
+  | "REMOVED_FROM_SESSION"
+  | "ALREADY_PARTICIPANT"
+  | "PLAYER_REMOVED"
+  | "USER_NOT_FOUND";
 
 export class ApiError extends Error {
   constructor(

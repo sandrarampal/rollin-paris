@@ -6,6 +6,7 @@ describe('UsersController', () => {
   let controller: UsersController;
   let usersService: {
     findAll: jest.Mock;
+    search: jest.Mock;
     findOne: jest.Mock;
     update: jest.Mock;
     remove: jest.Mock;
@@ -25,6 +26,7 @@ describe('UsersController', () => {
   beforeEach(async () => {
     usersService = {
       findAll: jest.fn(),
+      search: jest.fn(),
       findOne: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
@@ -40,6 +42,13 @@ describe('UsersController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  it('search delegates to UsersService.search with the pseudo', async () => {
+    usersService.search.mockResolvedValue([]);
+
+    await expect(controller.search({ pseudo: 'bru' })).resolves.toEqual([]);
+    expect(usersService.search).toHaveBeenCalledWith('bru');
   });
 
   it('findAll delegates to UsersService.findAll', async () => {

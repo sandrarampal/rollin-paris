@@ -1,4 +1,4 @@
-import { apiFetch } from "./client";
+import { apiFetch, withQuery } from "./client";
 import { User } from "./types";
 
 export type UpdateUserPayload = {
@@ -9,6 +9,14 @@ export type UpdateUserPayload = {
 
 export function getUsers(): Promise<User[]> {
   return apiFetch<User[]>("/users");
+}
+
+// Profil public renvoyé par la recherche (sans email)
+export type UserProfile = Pick<User, "id" | "pseudo" | "avatarUrl">;
+
+// Recherche partielle sur le pseudo (2 caractères minimum, 10 résultats max)
+export function searchUsers(pseudo: string): Promise<UserProfile[]> {
+  return apiFetch<UserProfile[]>(withQuery("/users/search", { pseudo }));
 }
 
 export function getUser(): Promise<User> {

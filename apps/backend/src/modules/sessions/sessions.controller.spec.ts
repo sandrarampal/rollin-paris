@@ -15,6 +15,7 @@ describe('SessionsController', () => {
     respond: jest.Mock;
     removeParticipant: jest.Mock;
     reinstateParticipant: jest.Mock;
+    inviteParticipant: jest.Mock;
     remove: jest.Mock;
   };
 
@@ -28,6 +29,7 @@ describe('SessionsController', () => {
       respond: jest.fn(),
       removeParticipant: jest.fn(),
       reinstateParticipant: jest.fn(),
+      inviteParticipant: jest.fn(),
       remove: jest.fn(),
     };
 
@@ -109,6 +111,20 @@ describe('SessionsController', () => {
     await controller.removeParticipant('session-1', 'player-1', 'gm-1');
 
     expect(sessionsService.removeParticipant).toHaveBeenCalledWith(
+      'session-1',
+      'player-1',
+      'gm-1',
+    );
+  });
+
+  it('inviteParticipant delegates to SessionsService.inviteParticipant', async () => {
+    const participation = { role: 'PLAYER', status: 'PENDING' };
+    sessionsService.inviteParticipant.mockResolvedValue(participation);
+
+    await expect(
+      controller.inviteParticipant('session-1', 'player-1', 'gm-1'),
+    ).resolves.toBe(participation);
+    expect(sessionsService.inviteParticipant).toHaveBeenCalledWith(
       'session-1',
       'player-1',
       'gm-1',

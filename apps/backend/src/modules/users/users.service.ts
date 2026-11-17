@@ -32,6 +32,16 @@ export class UsersService {
     return this.prisma.user.findMany({ select: SAFE_SELECT });
   }
 
+  // Profil public uniquement (sans email) : la recherche est ouverte à tout connecté
+  search(pseudo: string) {
+    return this.prisma.user.findMany({
+      where: { pseudo: { contains: pseudo, mode: 'insensitive' } },
+      select: { id: true, pseudo: true, avatarUrl: true },
+      orderBy: { pseudo: 'asc' },
+      take: 10,
+    });
+  }
+
   async findOne(id: string): Promise<User> {
     const user = await this.prisma.user.findUnique({
       where: { id },
