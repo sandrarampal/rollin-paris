@@ -119,18 +119,18 @@ describe("toSessionRange", () => {
 
   it("laisse le back appliquer « maintenant » sans filtre", () => {
     expect(toSessionRange(undefined, undefined, now)).toEqual({
-      from: undefined,
+      startsFrom: undefined,
       to: undefined,
     });
   });
 
   it("ignore un début passé ou du jour", () => {
-    expect(toSessionRange("2026-11-17", undefined, now)?.from).toBeUndefined();
-    expect(toSessionRange("2026-11-01", undefined, now)?.from).toBeUndefined();
+    expect(toSessionRange("2026-11-17", undefined, now)?.startsFrom).toBeUndefined();
+    expect(toSessionRange("2026-11-01", undefined, now)?.startsFrom).toBeUndefined();
   });
 
   it("part de minuit pour un début futur", () => {
-    expect(toSessionRange("2026-11-21", undefined, now)?.from).toBe(
+    expect(toSessionRange("2026-11-21", undefined, now)?.startsFrom).toBe(
       new Date(2026, 10, 21).toISOString(),
     );
   });

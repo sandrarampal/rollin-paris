@@ -103,20 +103,21 @@ export const getParticipationLabel = ({
 };
 
 // Convertit les jours choisis dans les filtres ("AAAA-MM-JJ", bornes incluses)
-// en plage d'instants pour l'API. Un début passé est ignoré : le back renvoie
-// alors les séances en cours et à venir. null si la plage est vide.
+// en plage d'instants pour l'API. Un début futur ne garde que les séances qui
+// commencent ce jour-là ou après ; un début passé ou du jour est ignoré : le
+// back renvoie alors les séances en cours et à venir. null si la plage est vide.
 export const toSessionRange = (
   fromDay: string | undefined,
   toDay: string | undefined,
   now: Date = new Date(),
-): { from?: string; to?: string } | null => {
+): { startsFrom?: string; to?: string } | null => {
   const fromDate = fromDay ? parseDateKey(fromDay) : null;
   const toDate = toDay ? parseDateKey(toDay) : null;
 
-  const from = fromDate && fromDate > now ? fromDate : undefined;
+  const startsFrom = fromDate && fromDate > now ? fromDate : undefined;
   // Jusqu'à la fin du dernier jour inclus
   const to = toDate ? addDays(toDate, 1) : undefined;
 
-  if (to && to <= (from ?? now)) return null;
-  return { from: from?.toISOString(), to: to?.toISOString() };
+  if (to && to <= (startsFrom ?? now)) return null;
+  return { startsFrom: startsFrom?.toISOString(), to: to?.toISOString() };
 };

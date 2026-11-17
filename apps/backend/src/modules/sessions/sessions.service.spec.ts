@@ -511,6 +511,27 @@ describe('SessionsService', () => {
       );
       expect(prisma.session.findMany).not.toHaveBeenCalled();
     });
+
+    it('keeps only the sessions starting from startsFrom', async () => {
+      const startsFrom = new Date('2030-02-01T00:00:00.000Z');
+      const to = new Date('2030-02-02T00:00:00.000Z');
+
+      await service.findAll({ startsFrom, to }, userId);
+
+      expect(whereOf()[1]).toMatchObject({
+        endsAt: { gt: now },
+        startsAt: { gte: startsFrom, lt: to },
+      });
+    });
+
+    it('rejects a period where to is not after startsFrom', async () => {
+      const startsFrom = new Date('2030-02-01T00:00:00.000Z');
+
+      await expect(
+        service.findAll({ startsFrom, to: startsFrom }, userId),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.session.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('findOne', () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import Button from "@/components/Button";
 import SessionCard from "@/components/SessionCard";
 import SessionFilters, {
@@ -12,12 +12,10 @@ import {
   formatDayLabel,
   groupSessionsByDay,
   parseDateKey,
+  toDateKey,
   toSessionRange,
 } from "@/utils/sessionLabels";
 import { isUuid } from "@/utils/uuid";
-
-const PAGE_SIZE = 20;
-const MAX_TAKE = 100;
 
 // Nom du paramètre d'URL de chaque filtre ; `satisfies` impose qu'un nouveau
 // filtre reçoive son paramètre
@@ -35,6 +33,12 @@ const parseUuid = (value: string | null) =>
 const parseDay = (value: string | null) =>
   value && parseDateKey(value) ? value : undefined;
 
+// Un début déjà passé (lien ancien) est retiré plutôt qu'affiché puis ignoré
+const parseFromDay = (value: string | null) => {
+  const day = parseDay(value);
+  return day && day >= toDateKey(new Date()) ? day : undefined;
+};
+
 export default function SessionList() {
   const router = useRouter();
   const pathname = usePathname();
@@ -46,7 +50,7 @@ export default function SessionList() {
       mine: searchParams.get(URL_PARAMS.mine) === "1" || undefined,
       gameSystemId: parseUuid(searchParams.get(URL_PARAMS.gameSystemId)),
       locationId: parseUuid(searchParams.get(URL_PARAMS.locationId)),
-      fromDay: parseDay(searchParams.get(URL_PARAMS.fromDay)),
+      fromDay: parseFromDay(searchParams.get(URL_PARAMS.fromDay)),
       toDay: parseDay(searchParams.get(URL_PARAMS.toDay)),
     }),
     [searchParams],
@@ -67,32 +71,31 @@ export default function SessionList() {
     [router, pathname],
   );
 
-  // « Voir plus » agrandit la page ; un changement de filtre la réinitialise
-  const filtersKey = searchParams.toString();
-  const [take, setTake] = useState(PAGE_SIZE);
-  const [prevFiltersKey, setPrevFiltersKey] = useState(filtersKey);
-  if (filtersKey !== prevFiltersKey) {
-    setPrevFiltersKey(filtersKey);
-    setTake(PAGE_SIZE);
-  }
+  // Recalculé à chaque rendu : passé minuit, un début devenu « aujourd'hui »
+  // est ignoré dès le rendu suivant. Les bornes sont des minuits, donc la clé
+  // de requête ne change pas d'un rendu à l'autre
+  const range = toSessionRange(filters.fromDay, filters.toDay);
 
-  // Calculé à chaque changement de filtre : « maintenant » n'a pas besoin
-  // d'être plus précis pour ignorer un début de plage déjà passé
-  const range = useMemo(
-    () => toSessionRange(filters.fromDay, filters.toDay),
-    [filters.fromDay, filters.toDay],
+  const {
+    sessions,
+    total,
+    hasData,
+    hasMore,
+    isLoading,
+    error,
+    loadMore,
+    reload,
+  } = useSessions(
+    // Plage vide : rien à demander au back
+    range && {
+      ...range,
+      gameSystemId: filters.gameSystemId,
+      locationId: filters.locationId,
+      participating: filters.mine,
+    },
   );
 
-  const { sessions, total, hasData, isLoading, error, reload } = useSessions({
-    ...range,
-    gameSystemId: filters.gameSystemId,
-    locationId: filters.locationId,
-    participating: filters.mine,
-    take,
-  });
-
   const days = useMemo(() => groupSessionsByDay(sessions), [sessions]);
-  const canLoadMore = sessions.length < total && take < MAX_TAKE;
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
@@ -113,13 +116,21 @@ export default function SessionList() {
         </p>
       ) : !hasData ? (
         error ? (
-          <p role="alert" className="text-body text-error">
-            Impossible de charger les sessions : {error.message}
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-body text-error">
+              Impossible de charger les sessions : {error.message}
+            </p>
+            <Button
+              content="Réessayer"
+              variant="dark"
+              type="button"
+              onClick={reload}
+            />
+          </div>
         ) : (
           <p className="text-body text-muted">Chargement des sessions…</p>
         )
-      ) : sessions.length === 0 && !error ? (
+      ) : sessions.length === 0 ? (
         <p className="text-body text-muted">
           {filters.mine
             ? "Vous n’avez aucune session à venir pour ces filtres."
@@ -127,12 +138,9 @@ export default function SessionList() {
         </p>
       ) : (
         <>
-          {/* Le total reçu peut correspondre à d'anciens filtres en cas d'erreur */}
-          {!error && (
-            <p className="text-label text-muted" aria-live="polite">
-              {total} session{total > 1 ? "s" : ""} à venir
-            </p>
-          )}
+          <p className="text-label text-muted" aria-live="polite">
+            {total} session{total > 1 ? "s" : ""} à venir
+          </p>
 
           <div className="flex flex-col gap-8">
             {days.map((day) => (
@@ -158,8 +166,8 @@ export default function SessionList() {
             ))}
           </div>
 
-          {/* Les séances déjà reçues restent affichées : un échec de « Voir
-              plus » ne vide pas la liste */}
+          {/* Les séances déjà reçues pour ces filtres restent affichées : un
+              échec de « Voir plus » ne vide pas la liste */}
           {error ? (
             <div className="flex flex-col items-center gap-2">
               <p role="alert" className="text-body text-error">
@@ -172,24 +180,17 @@ export default function SessionList() {
                 onClick={reload}
               />
             </div>
-          ) : canLoadMore ? (
-            <div className="flex justify-center">
-              <Button
-                content={isLoading ? "Chargement…" : "Voir plus"}
-                variant="dark"
-                type="button"
-                disabled={isLoading}
-                onClick={() =>
-                  setTake((t) => Math.min(t + PAGE_SIZE, MAX_TAKE))
-                }
-              />
-            </div>
           ) : (
-            sessions.length < total && (
-              <p className="text-center text-label text-muted">
-                {sessions.length} sessions affichées sur {total} : affinez les
-                filtres pour voir les suivantes.
-              </p>
+            hasMore && (
+              <div className="flex justify-center">
+                <Button
+                  content={isLoading ? "Chargement…" : "Voir plus"}
+                  variant="dark"
+                  type="button"
+                  disabled={isLoading}
+                  onClick={loadMore}
+                />
+              </div>
             )
           )}
         </>
