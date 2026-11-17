@@ -6,6 +6,7 @@ import {
   getParticipationLabel,
   groupSessionsByDay,
   parseDateKey,
+  toTimeKey,
   toSessionRange,
 } from "./sessionLabels";
 
@@ -34,7 +35,7 @@ describe("groupSessionsByDay", () => {
       session("c", at(22, 0, 30)),
     ]);
 
-    expect(days.map((day) => [day.key, day.sessions.map((s) => s.id)])).toEqual(
+    expect(days.map((day) => [day.key, day.items.map((s) => s.id)])).toEqual(
       [
         ["2026-11-21", ["a", "b"]],
         ["2026-11-22", ["c"]],
@@ -144,5 +145,11 @@ describe("toSessionRange", () => {
   it("renvoie null pour une plage vide", () => {
     expect(toSessionRange("2026-11-22", "2026-11-21", now)).toBeNull();
     expect(toSessionRange(undefined, "2026-11-16", now)).toBeNull();
+  });
+});
+
+describe("toTimeKey", () => {
+  it("formate l'heure locale sur deux chiffres", () => {
+    expect(toTimeKey(new Date(2026, 10, 21, 9, 5))).toBe("09:05");
   });
 });
