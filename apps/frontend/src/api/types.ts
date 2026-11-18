@@ -60,6 +60,19 @@ export interface ReceivedApplication extends CampaignApplicationWithApplicant {
   campaign: { id: string; name: string };
 }
 
+// Personnage d'une campagne, avec son joueur (GET /campaigns/:id/characters)
+export interface Character {
+  id: string;
+  name: string;
+  class: string | null;
+  race: string | null;
+  level: number | null;
+  bio: string | null;
+  campaignId: string;
+  playerId: string;
+  player: { id: string; pseudo: string };
+}
+
 export interface GameSystem {
   id: string;
   name: string;

@@ -28,8 +28,11 @@ export class CharactersService {
 
   async findAllInCampaign(campaignId: string, userId: string) {
     await this.assertIsCampaignMember(campaignId, userId);
+    // Le joueur est inclus pour regrouper les personnages par joueur côté front
     return this.prisma.character.findMany({
-      where: { campaignId: campaignId },
+      where: { campaignId },
+      include: { player: { select: { id: true, pseudo: true } } },
+      orderBy: { createdAt: 'asc' },
     });
   }
 

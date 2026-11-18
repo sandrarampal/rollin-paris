@@ -2,11 +2,10 @@
 
 import { X } from "lucide-react";
 import { useState } from "react";
-import { ApiError, type Campaign, campaignApi } from "@/api";
-import Button from "@/components/Button";
-import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
-
-type TPlayer = NonNullable<Campaign["memberships"]>[number]["user"];
+import type { Campaign } from "@/api";
+import RemovePlayerModal, {
+  type TRemovablePlayer,
+} from "@/components/RemovePlayerModal";
 
 type TCampaignPlayers = {
   campaign: Campaign;
@@ -20,33 +19,7 @@ export default function CampaignPlayers({
   onRemoved,
 }: TCampaignPlayers) {
   const players = campaign.memberships ?? [];
-  const [toRemove, setToRemove] = useState<TPlayer | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isRemoving, setIsRemoving] = useState(false);
-
-  const close = () => {
-    setToRemove(null);
-    setError(null);
-  };
-
-  const confirm = async () => {
-    if (!toRemove) return;
-    setError(null);
-    setIsRemoving(true);
-    try {
-      await campaignApi.removeCampaignMember(campaign.id, toRemove.id);
-      close();
-      onRemoved?.();
-    } catch (removeError) {
-      setError(
-        removeError instanceof ApiError && removeError.status === 404
-          ? "Ce joueur ne fait plus partie de la campagne."
-          : "Le joueur n'a pas pu être retiré.",
-      );
-    } finally {
-      setIsRemoving(false);
-    }
-  };
+  const [toRemove, setToRemove] = useState<TRemovablePlayer | null>(null);
 
   return (
     <section className="flex flex-col gap-2">
@@ -87,41 +60,12 @@ export default function CampaignPlayers({
         </ul>
       )}
 
-      <Modal
-        open={toRemove !== null}
-        onClose={close}
-        title="Retirer le joueur"
-        subtitle={toRemove?.pseudo}
-      >
-        <ModalBody>
-          <p className="text-body">
-            Voulez-vous vraiment retirer {toRemove?.pseudo} de la campagne ? Sa
-            candidature sera refusée, sans possibilité de recandidater, et ses
-            inscriptions aux séances à venir seront annulées. Ses personnages et
-            les séances passées sont conservés.
-          </p>
-          {error && (
-            <p role="alert" className="text-center text-label text-error">
-              {error}
-            </p>
-          )}
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            content="Annuler"
-            variant="dark"
-            type="button"
-            onClick={close}
-          />
-          <Button
-            content={isRemoving ? "Retrait…" : "Retirer"}
-            variant="gold"
-            type="button"
-            onClick={confirm}
-            disabled={isRemoving}
-          />
-        </ModalFooter>
-      </Modal>
+      <RemovePlayerModal
+        campaignId={campaign.id}
+        player={toRemove}
+        onClose={() => setToRemove(null)}
+        onRemoved={onRemoved}
+      />
     </section>
   );
 }

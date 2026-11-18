@@ -30,6 +30,7 @@ export interface FindSessionsQuery {
   to?: string;
   // Séances qui commencent à partir de cette date (ISO 8601)
   startsFrom?: string;
+  campaignId?: string;
   gameSystemId?: string;
   locationId?: string;
   // Par défaut : toutes sauf les séances annulées (brouillons du MJ compris)
