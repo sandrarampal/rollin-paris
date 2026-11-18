@@ -19,9 +19,7 @@ describe('MySessionsController', () => {
     const page = { items: [], total: 0, take: 3, skip: 0 };
     sessionsService.findAll.mockResolvedValue(page);
 
-    await expect(
-      controller.findAll({ take: 3, participating: false }, 'user-1'),
-    ).resolves.toBe(page);
+    await expect(controller.findAll({ take: 3 }, 'user-1')).resolves.toBe(page);
     expect(sessionsService.findAll).toHaveBeenCalledWith(
       { take: 3, participating: true },
       'user-1',

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { sessionApi, userApi, type ParticipationResponse } from "@/api";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
@@ -16,12 +16,18 @@ const PREVIEW = 3;
 
 // CONFIRMED : sans ce filtre, la route renvoie aussi les invitations en
 // attente, déjà listées dans leur propre bloc. Le MJ est toujours CONFIRMED.
+// PUBLISHED : les brouillons du MJ ne sont pas des séances à venir.
 const UPCOMING_QUERY = {
   participationStatus: "CONFIRMED",
+  status: "PUBLISHED",
   take: PREVIEW,
 } as const;
-// Pas de `take` : sans page « Voir tout », le bloc liste toutes les invitations
-const INVITATIONS_QUERY = { participationStatus: "PENDING" } as const;
+// Sans page « Voir tout », le bloc liste les invitations jusqu'au maximum
+// accepté par le back ; chaque réponse libère une place pour les suivantes
+const INVITATIONS_QUERY = {
+  participationStatus: "PENDING",
+  take: 100,
+} as const;
 
 // Fetchers stables pour useApiResource, sans paramètre à transmettre
 const fetchMyCampaigns = () => userApi.getMyCampaigns();
@@ -36,12 +42,16 @@ export default function Dashboard() {
 
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [respondError, setRespondError] = useState<string | null>(null);
+  // Invitations déjà traitées, masquées sans attendre le rechargement du bloc
+  // (sinon leurs boutons redeviennent cliquables entre-temps)
+  const [answeredIds, setAnsweredIds] = useState<string[]>([]);
 
   const respond = async (id: string, status: ParticipationResponse) => {
     setRespondError(null);
     setRespondingId(id);
     try {
       await sessionApi.respondToSession(id, status);
+      setAnsweredIds((ids) => [...ids, id]);
       invitations.reload();
       upcoming.reload();
     } catch (error) {
@@ -51,9 +61,17 @@ export default function Dashboard() {
     }
   };
 
-  const isGameMaster = !!campaigns.data?.some(
-    (campaign) => campaign.myRole === "GAME_MASTER",
+  const pendingInvitations = invitations.data?.items.filter(
+    (session) => !answeredIds.includes(session.id),
   );
+  const answeredCount =
+    (invitations.data?.items.length ?? 0) - (pendingInvitations?.length ?? 0);
+
+  // Des candidatures reçues suffisent à afficher le bloc, même si la liste
+  // des campagnes est encore en chargement ou en erreur
+  const showApplications =
+    !!applications.data?.length ||
+    !!campaigns.data?.some((campaign) => campaign.myRole === "GAME_MASTER");
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-6 md:px-8 md:py-10">
@@ -69,8 +87,10 @@ export default function Dashboard() {
       <Section
         title="Invitations à traiter"
         resource={invitations}
-        items={invitations.data?.items}
-        total={invitations.data?.total}
+        items={pendingInvitations}
+        total={
+          invitations.data ? invitations.data.total - answeredCount : undefined
+        }
         empty="Aucune invitation en attente."
       >
         {(session) => (
@@ -120,7 +140,6 @@ export default function Dashboard() {
 
       <Section
         title="Mes campagnes"
-        href="/campaign-joined"
         resource={campaigns}
         items={campaigns.data}
         empty="Vous ne menez ni ne jouez aucune campagne en cours."
@@ -135,7 +154,7 @@ export default function Dashboard() {
         )}
       </Section>
 
-      {isGameMaster && (
+      {showApplications && (
         <Section
           title="Candidatures reçues"
           resource={applications}
@@ -189,7 +208,7 @@ function Section<T>({
   empty,
   children,
 }: TSection<T>) {
-  const id = `section-${title.replace(/\s+/g, "-").toLowerCase()}`;
+  const id = useId();
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
