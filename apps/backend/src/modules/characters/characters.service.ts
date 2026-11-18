@@ -2,16 +2,51 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
+import { CampaignRole, CampaignStatus } from '@prisma/client';
 import { CreateCharacterDto } from './dto/create-character.dto';
 import { UpdateCharacterDto } from './dto/update-character.dto';
 import { PrismaService } from '../../prisma/prisma.service';
+
+// Une campagne terminée est figée : ses personnages ne bougent plus
+const campaignCompletedError = () =>
+  new ConflictException({
+    message: 'Characters of a completed campaign cannot be modified',
+    code: 'CAMPAIGN_COMPLETED',
+  });
 
 @Injectable()
 export class CharactersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(createCharacterDto: CreateCharacterDto, playerId: string) {
+  async create(createCharacterDto: CreateCharacterDto, playerId: string) {
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: createCharacterDto.campaignId },
+      select: {
+        status: true,
+        memberships: {
+          where: { userId: playerId, role: CampaignRole.PLAYER },
+          select: { id: true },
+        },
+      },
+    });
+
+    if (!campaign) {
+      throw new NotFoundException(
+        `Campaign with id ${createCharacterDto.campaignId} not found`,
+      );
+    }
+    // Le MJ (membership GAME_MASTER ou aucune) ne crée pas de personnage
+    if (campaign.memberships.length === 0) {
+      throw new ForbiddenException(
+        'Only campaign players can create a character',
+      );
+    }
+    if (campaign.status === CampaignStatus.COMPLETED) {
+      throw campaignCompletedError();
+    }
+
     return this.prisma.character.create({
       data: {
         name: createCharacterDto.name,
@@ -78,7 +113,7 @@ export class CharactersService {
       where: { id: characterId },
       select: {
         playerId: true,
-        campaign: { select: { gameMasterId: true } },
+        campaign: { select: { gameMasterId: true, status: true } },
       },
     });
 
@@ -93,6 +128,10 @@ export class CharactersService {
       throw new ForbiddenException(
         'Only the player or the game master can modify this character',
       );
+    }
+
+    if (character.campaign.status === CampaignStatus.COMPLETED) {
+      throw campaignCompletedError();
     }
   }
 
