@@ -1,5 +1,13 @@
 import { apiFetch, withQuery } from "./client";
-import { User } from "./types";
+import type { FindSessionsQuery } from "./session";
+import type {
+  Campaign,
+  MyCampaign,
+  Paginated,
+  ReceivedApplication,
+  SessionSummary,
+  User,
+} from "./types";
 
 export type UpdateUserPayload = {
   email?: string;
@@ -37,4 +45,25 @@ export function deleteUser(id: string): Promise<void> {
   return apiFetch(`/users/me`, {
     method: "DELETE",
   });
+}
+
+// Séances où l'utilisateur est MJ (brouillons compris) ou participant actif
+export function getMySessions(
+  query: Omit<FindSessionsQuery, "participating"> = {},
+): Promise<Paginated<SessionSummary>> {
+  return apiFetch<Paginated<SessionSummary>>(
+    withQuery("/users/me/sessions", query),
+  );
+}
+
+// Sans statut : toutes sauf les campagnes terminées
+export function getMyCampaigns(
+  status?: Campaign["status"],
+): Promise<MyCampaign[]> {
+  return apiFetch<MyCampaign[]>(withQuery("/users/me/campaigns", { status }));
+}
+
+// Candidatures en attente sur les campagnes que l'utilisateur mène
+export function getMyApplications(): Promise<ReceivedApplication[]> {
+  return apiFetch<ReceivedApplication[]>("/users/me/applications");
 }
