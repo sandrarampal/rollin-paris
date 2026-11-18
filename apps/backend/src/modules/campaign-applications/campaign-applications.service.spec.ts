@@ -191,6 +191,25 @@ describe('CampaignApplicationsService', () => {
     expect(prisma.campaignApplication.create).toHaveBeenCalled();
   });
 
+  describe('findPendingForGameMaster', () => {
+    it('returns the pending applications on the campaigns the user runs', async () => {
+      const applications = [{ id: 'app-1' }];
+      prisma.campaignApplication.findMany.mockResolvedValue(applications);
+
+      await expect(
+        service.findPendingForGameMaster(gameMasterId),
+      ).resolves.toBe(applications);
+      expect(prisma.campaignApplication.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: ApplicationStatus.PENDING,
+            campaign: { gameMasterId },
+          },
+        }),
+      );
+    });
+  });
+
   describe('findAllInCampaign', () => {
     it('returns the applications to the game master', async () => {
       const applications = [{ id: 'app-1' }];

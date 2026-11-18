@@ -62,6 +62,26 @@ export class CampaignsService {
     });
   }
 
+  // Campagnes menées ou rejointes ; par défaut celles qui ne sont pas terminées
+  async findMine(userId: string, status?: CampaignStatus) {
+    const campaigns = await this.prisma.campaign.findMany({
+      where: {
+        OR: [{ gameMasterId: userId }, { memberships: { some: { userId } } }],
+        status: status ?? { not: CampaignStatus.COMPLETED },
+      },
+      include: CAMPAIGN_SUMMARY_INCLUDE,
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return campaigns.map((campaign) => ({
+      ...campaign,
+      myRole:
+        campaign.gameMasterId === userId
+          ? CampaignRole.GAME_MASTER
+          : CampaignRole.PLAYER,
+    }));
+  }
+
   async findOne(id: string): Promise<Campaign> {
     const campaign = await this.prisma.campaign.findUnique({
       where: { id },

@@ -1,0 +1,19 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { CampaignApplicationsService } from './campaign-applications.service';
+
+@ApiTags('campaign-applications')
+@ApiBearerAuth()
+@Controller('users/me/applications')
+export class MyApplicationsController {
+  constructor(
+    private readonly campaignApplicationsService: CampaignApplicationsService,
+  ) {}
+
+  // Candidatures reçues (en attente) sur les campagnes que l'utilisateur mène
+  @Get()
+  findAll(@CurrentUser('sub') userId: string) {
+    return this.campaignApplicationsService.findPendingForGameMaster(userId);
+  }
+}

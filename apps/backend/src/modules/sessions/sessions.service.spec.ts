@@ -397,6 +397,7 @@ describe('SessionsService', () => {
         },
         {},
         {},
+        {},
       ]);
     });
 
@@ -505,6 +506,19 @@ describe('SessionsService', () => {
             },
           },
         ],
+      });
+    });
+
+    it('keeps only the sessions where the user participation has the given status', async () => {
+      await service.findAll(
+        { participationStatus: ParticipationStatus.PENDING },
+        userId,
+      );
+
+      expect(whereOf()[3]).toEqual({
+        participants: {
+          some: { userId, status: ParticipationStatus.PENDING },
+        },
       });
     });
 

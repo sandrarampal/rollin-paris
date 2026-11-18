@@ -50,6 +50,21 @@ export class CampaignApplicationsService {
     });
   }
 
+  // Candidatures en attente sur toutes les campagnes menées par l'utilisateur
+  findPendingForGameMaster(gameMasterId: string) {
+    return this.prisma.campaignApplication.findMany({
+      where: {
+        status: ApplicationStatus.PENDING,
+        campaign: { gameMasterId },
+      },
+      include: {
+        ...applicantSelect,
+        campaign: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async create(
     campaignId: string,
     createCampaignApplicationDto: CreateCampaignApplicationDto,
