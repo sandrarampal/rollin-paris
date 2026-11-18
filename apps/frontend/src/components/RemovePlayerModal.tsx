@@ -25,6 +25,9 @@ export default function RemovePlayerModal({
   const [isRemoving, setIsRemoving] = useState(false);
 
   const close = () => {
+    // Pas de fermeture pendant le retrait : une erreur arrivant après coup
+    // resterait en mémoire et s'afficherait à la prochaine ouverture
+    if (isRemoving) return;
     setError(null);
     onClose();
   };
@@ -74,6 +77,7 @@ export default function RemovePlayerModal({
           variant="dark"
           type="button"
           onClick={close}
+          disabled={isRemoving}
         />
         <Button
           content={isRemoving ? "Retrait…" : "Retirer"}

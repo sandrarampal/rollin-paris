@@ -14,6 +14,8 @@ type TCampaignRoster = {
   canManage?: boolean;
   // Personnages pas encore reçus : on n'affiche pas « aucun personnage »
   isLoadingCharacters?: boolean;
+  // Échec du chargement des personnages : les joueurs restent affichés
+  charactersError?: string;
   onRemoved?: () => void;
 };
 
@@ -34,6 +36,7 @@ export default function CampaignRoster({
   characters,
   canManage = false,
   isLoadingCharacters = false,
+  charactersError,
   onRemoved,
 }: TCampaignRoster) {
   const players = campaign.memberships ?? [];
@@ -47,6 +50,12 @@ export default function CampaignRoster({
           <span className="text-muted"> ({players.length})</span>
         )}
       </h2>
+
+      {charactersError && (
+        <p role="alert" className="text-body text-error">
+          Impossible de charger les personnages : {charactersError}
+        </p>
+      )}
 
       {players.length === 0 ? (
         <p className="text-body text-muted">
@@ -81,7 +90,7 @@ export default function CampaignRoster({
                     )}
                   </div>
 
-                  {isLoadingCharacters ? (
+                  {charactersError ? null : isLoadingCharacters ? (
                     <p className="text-label text-muted">Chargement…</p>
                   ) : own.length === 0 ? (
                     <p className="text-label text-muted">

@@ -38,7 +38,8 @@ export default function CampaignJoinedDetail({ id }: { id: string }) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <BackLink href="/campaign-joined" label="Mes campagnes" />
+        {/* /campaign-joined n'est pas encore implémentée : on revient au dashboard */}
+        <BackLink href="/dashboard" label="Tableau de bord" />
         {isGameMaster && (
           <div className="flex gap-3">
             <Button
@@ -117,19 +118,14 @@ function MemberView({
         <CampaignDescription description={campaign.description} />
       </div>
 
-      {characters.error ? (
-        <p role="alert" className="text-body text-error">
-          Impossible de charger les personnages : {characters.error.message}
-        </p>
-      ) : (
-        <CampaignRoster
-          campaign={campaign}
-          characters={characters.data ?? []}
-          canManage={isGameMaster}
-          isLoadingCharacters={characters.isLoading && !characters.data}
-          onRemoved={handleRemoved}
-        />
-      )}
+      <CampaignRoster
+        campaign={campaign}
+        characters={characters.data ?? []}
+        canManage={isGameMaster}
+        isLoadingCharacters={characters.isLoading && !characters.data}
+        charactersError={characters.error?.message}
+        onRemoved={handleRemoved}
+      />
 
       <section className="flex flex-col gap-4">
         <h2 className="border-b border-border pb-2 font-display text-lead font-bold text-gold">
