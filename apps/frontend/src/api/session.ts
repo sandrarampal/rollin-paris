@@ -32,10 +32,14 @@ export interface FindSessionsQuery {
   startsFrom?: string;
   gameSystemId?: string;
   locationId?: string;
+  // Par défaut : toutes sauf les séances annulées (brouillons du MJ compris)
+  status?: SessionStatus;
   // true : uniquement les séances où l'utilisateur est MJ ou participant
   participating?: boolean;
   // true : one-shots uniquement ; false : séances de campagne uniquement
   oneShot?: boolean;
+  // Statut de la participation de l'utilisateur (PENDING : invitations)
+  participationStatus?: SessionParticipation["status"];
   take?: number;
   skip?: number;
 }

@@ -111,6 +111,7 @@ export class SessionsService {
       startsFrom,
       status,
       participating,
+      participationStatus,
       oneShot,
       take = 20,
       skip = 0,
@@ -149,6 +150,13 @@ export class SessionsService {
                 { gameMasterId: userId },
                 { participants: { some: { userId, ...ACTIVE_PARTICIPATION } } },
               ],
+            }
+          : {},
+        participationStatus
+          ? {
+              participants: {
+                some: { userId, status: participationStatus },
+              },
             }
           : {},
         oneShot === undefined

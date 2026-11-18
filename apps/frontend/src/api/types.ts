@@ -50,6 +50,16 @@ export interface CampaignApplicationWithApplicant extends CampaignApplication {
   applicant: { id: string; pseudo: string; avatarUrl: string | null };
 }
 
+// Campagne menée ou rejointe (GET /users/me/campaigns)
+export interface MyCampaign extends Campaign {
+  myRole: "GAME_MASTER" | "PLAYER";
+}
+
+// Candidature reçue par le MJ, avec sa campagne (GET /users/me/applications)
+export interface ReceivedApplication extends CampaignApplicationWithApplicant {
+  campaign: { id: string; name: string };
+}
+
 export interface GameSystem {
   id: string;
   name: string;

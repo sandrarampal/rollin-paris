@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SessionStatus } from '@prisma/client';
+import { ParticipationStatus, SessionStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -81,6 +81,15 @@ export class FindSessionsQueryDto {
   @IsBoolean()
   @IsOptional()
   participating?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ParticipationStatus,
+    description:
+      'Uniquement les séances où la participation de l’utilisateur connecté a ce statut (ex. PENDING : invitations à traiter)',
+  })
+  @IsEnum(ParticipationStatus)
+  @IsOptional()
+  participationStatus?: ParticipationStatus;
 
   @ApiPropertyOptional({
     type: Boolean,

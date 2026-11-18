@@ -179,6 +179,44 @@ describe('CampaignsService', () => {
     });
   });
 
+  describe('findMine', () => {
+    it('lists the unfinished campaigns the user runs or joined, with their role', async () => {
+      prisma.campaign.findMany.mockResolvedValue([
+        campaign,
+        { ...campaign, id: 'campaign-2', gameMasterId: 'other-gm' },
+      ]);
+
+      const result = await service.findMine(gameMaster.id);
+
+      expect(prisma.campaign.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { gameMasterId: gameMaster.id },
+              { memberships: { some: { userId: gameMaster.id } } },
+            ],
+            status: { not: CampaignStatus.COMPLETED },
+          },
+        }),
+      );
+      expect(result.map((c) => c.myRole)).toEqual([
+        CampaignRole.GAME_MASTER,
+        CampaignRole.PLAYER,
+      ]);
+    });
+
+    it('filters by the given status instead', async () => {
+      prisma.campaign.findMany.mockResolvedValue([]);
+
+      await service.findMine(playerUser.id, CampaignStatus.COMPLETED);
+
+      const [{ where }] = prisma.campaign.findMany.mock.calls[0] as [
+        { where: { status: CampaignStatus } },
+      ];
+      expect(where.status).toBe(CampaignStatus.COMPLETED);
+    });
+  });
+
   describe('findOne', () => {
     it('returns the campaign matching the id', async () => {
       prisma.campaign.findUnique.mockResolvedValue(campaign);
