@@ -4,6 +4,7 @@ import type {
   Campaign,
   CampaignApplication,
   CampaignApplicationWithApplicant,
+  Character,
 } from "./types";
 
 export interface CreateCampaignPayload {
@@ -105,5 +106,14 @@ export function decideApplication(
   return apiFetch<CampaignApplicationWithApplicant>(
     `/applications/${encodeURIComponent(id)}`,
     { method: "PATCH", body: JSON.stringify({ status }) },
+  );
+}
+
+// Réservé au MJ et aux joueurs de la campagne (403 sinon)
+export function getCampaignCharacters(
+  campaignId: string,
+): Promise<Character[]> {
+  return apiFetch<Character[]>(
+    `/campaigns/${encodeURIComponent(campaignId)}/characters`,
   );
 }

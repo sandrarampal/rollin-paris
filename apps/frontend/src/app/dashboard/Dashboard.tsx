@@ -148,7 +148,7 @@ export default function Dashboard() {
           <li key={campaign.id}>
             <CampaignCard
               campaign={campaign}
-              href={`/campaign-opened/${campaign.id}`}
+              href={`/campaign-joined/${campaign.id}`}
             />
           </li>
         )}

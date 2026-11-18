@@ -121,6 +121,8 @@ describe('CharactersService', () => {
       });
       expect(prisma.character.findMany).toHaveBeenCalledWith({
         where: { campaignId },
+        include: { player: { select: { id: true, pseudo: true } } },
+        orderBy: { createdAt: 'asc' },
       });
       expect(result).toEqual([character]);
     });
