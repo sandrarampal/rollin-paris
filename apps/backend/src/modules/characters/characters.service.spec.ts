@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CharactersService } from './characters.service';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -39,7 +43,11 @@ describe('CharactersService', () => {
   // Ce que renvoie la requête de vérification des droits
   const ownership = {
     playerId,
-    campaign: { gameMasterId },
+    campaign: { gameMasterId, status: 'OPEN' },
+  };
+  const completedOwnership = {
+    playerId,
+    campaign: { gameMasterId, status: 'COMPLETED' },
   };
 
   beforeEach(async () => {
@@ -80,6 +88,10 @@ describe('CharactersService', () => {
         stats: character.stats,
         campaignId: character.campaignId,
       };
+      prisma.campaign.findUnique.mockResolvedValue({
+        status: 'OPEN',
+        memberships: [{ id: 'membership-1' }],
+      });
       prisma.character.create.mockResolvedValue(character);
 
       const result = await service.create(dto, playerId);
@@ -97,6 +109,41 @@ describe('CharactersService', () => {
         },
       });
       expect(result).toBe(character);
+    });
+
+    const minimalDto = { name: 'Onyx', campaignId: 'campaign-1' };
+
+    it('throws ForbiddenException for a non-player (game master included)', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        status: 'OPEN',
+        memberships: [],
+      });
+
+      await expect(
+        service.create(minimalDto, gameMasterId),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.character.create).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the campaign is completed', async () => {
+      prisma.campaign.findUnique.mockResolvedValue({
+        status: 'COMPLETED',
+        memberships: [{ id: 'membership-1' }],
+      });
+
+      await expect(service.create(minimalDto, playerId)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(prisma.character.create).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the campaign does not exist', async () => {
+      prisma.campaign.findUnique.mockResolvedValue(null);
+
+      await expect(service.create(minimalDto, playerId)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(prisma.character.create).not.toHaveBeenCalled();
     });
   });
 
@@ -264,6 +311,15 @@ describe('CharactersService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(prisma.character.update).not.toHaveBeenCalled();
     });
+
+    it('throws ConflictException when the campaign is completed', async () => {
+      prisma.character.findUnique.mockResolvedValue(completedOwnership);
+
+      await expect(
+        service.update(character.id, dto, playerId),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.character.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('remove', () => {
@@ -303,6 +359,15 @@ describe('CharactersService', () => {
       await expect(service.remove('missing', playerId)).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(prisma.character.delete).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the campaign is completed', async () => {
+      prisma.character.findUnique.mockResolvedValue(completedOwnership);
+
+      await expect(
+        service.remove(character.id, playerId),
+      ).rejects.toBeInstanceOf(ConflictException);
       expect(prisma.character.delete).not.toHaveBeenCalled();
     });
   });

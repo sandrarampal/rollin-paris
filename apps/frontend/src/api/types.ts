@@ -68,6 +68,7 @@ export interface Character {
   race: string | null;
   level: number | null;
   bio: string | null;
+  stats: Record<string, number> | null;
   campaignId: string;
   playerId: string;
   player: { id: string; pseudo: string };

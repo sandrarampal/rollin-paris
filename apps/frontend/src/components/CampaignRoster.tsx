@@ -1,12 +1,15 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import type { Campaign, Character } from "@/api";
 import Card from "@/components/Card";
 import RemovePlayerModal, {
   type TRemovablePlayer,
 } from "@/components/RemovePlayerModal";
+import useAuth from "@/hook/useAuth";
+import { isCampaignLocked } from "@/utils/characterRules";
 
 type TCampaignRoster = {
   campaign: Campaign;
@@ -41,6 +44,9 @@ export default function CampaignRoster({
 }: TCampaignRoster) {
   const players = campaign.memberships ?? [];
   const [toRemove, setToRemove] = useState<TRemovablePlayer | null>(null);
+  const { user: currentUser } = useAuth();
+  const isEditable = !isCampaignLocked(campaign);
+  const charactersHref = `/campaign-joined/${campaign.id}/characters`;
 
   return (
     <section className="flex flex-col gap-4">
@@ -65,6 +71,8 @@ export default function CampaignRoster({
         <ul className="grid gap-4 sm:grid-cols-2">
           {players.map(({ user }) => {
             const own = characters.filter((c) => c.playerId === user.id);
+            const isMe = user.id === currentUser?.id;
+            const canEditOwn = isEditable && (isMe || canManage);
             return (
               <li key={user.id}>
                 <Card className="flex h-full flex-col gap-3">
@@ -105,9 +113,20 @@ export default function CampaignRoster({
                             key={character.id}
                             className="rounded-sm border border-border-strong px-3 py-2"
                           >
-                            <p className="text-body font-bold text-foreground">
-                              {character.name}
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <p className="min-w-0 flex-1 truncate text-body font-bold text-foreground">
+                                {character.name}
+                              </p>
+                              {canEditOwn && (
+                                <Link
+                                  href={`${charactersHref}/${character.id}/edit`}
+                                  aria-label={`Modifier ${character.name}`}
+                                  className="rounded-sm p-0.5 text-muted hover:text-gold"
+                                >
+                                  <Pencil className="size-4" aria-hidden />
+                                </Link>
+                              )}
+                            </div>
                             {details && (
                               <p className="text-label text-muted">{details}</p>
                             )}
@@ -115,6 +134,15 @@ export default function CampaignRoster({
                         );
                       })}
                     </ul>
+                  )}
+
+                  {isMe && isEditable && (
+                    <Link
+                      href={`${charactersHref}/new`}
+                      className="mt-auto text-label text-gold hover:underline"
+                    >
+                      + Créer un personnage
+                    </Link>
                   )}
                 </Card>
               </li>

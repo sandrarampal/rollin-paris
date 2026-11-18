@@ -16,10 +16,10 @@ export class CreateCharacterDto {
   @MinLength(2)
   name: string;
 
-  @ApiProperty({ example: 'wizard' })
+  @ApiPropertyOptional({ example: 'wizard' })
   @IsString()
-  @IsNotEmpty()
-  class: string;
+  @IsOptional()
+  class?: string;
 
   @ApiPropertyOptional({ example: 'gnome' })
   @IsString()
