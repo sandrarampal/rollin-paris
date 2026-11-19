@@ -36,9 +36,14 @@ const MAX_PLAYERS_BELOW_MEMBERS =
 type TCampaignForm = {
   // Absente : création ; présente : édition de cette campagne
   campaign?: Campaign;
+  // Création : système pré-sélectionné (lien depuis la page des systèmes)
+  defaultGameSystemId?: string;
 };
 
-export default function CampaignForm({ campaign }: TCampaignForm) {
+export default function CampaignForm({
+  campaign,
+  defaultGameSystemId = "",
+}: TCampaignForm) {
   const router = useRouter();
   const { gameSystems, isLoading, error: gameSystemsError } = useGameSystems();
   const isEdit = campaign !== undefined;
@@ -48,7 +53,9 @@ export default function CampaignForm({ campaign }: TCampaignForm) {
   const playersCount = campaign?.memberships?.length ?? 0;
 
   const [values, setValues] = useState<TCampaignValues>(() =>
-    campaign ? fromCampaign(campaign) : initialValues,
+    campaign
+      ? fromCampaign(campaign)
+      : { ...initialValues, gameSystemId: defaultGameSystemId },
   );
   const [errors, setErrors] = useState<TCampaignErrors>({});
   const [formError, setFormError] = useState<string | null>(null);

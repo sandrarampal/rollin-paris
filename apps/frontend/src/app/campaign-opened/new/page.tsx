@@ -1,7 +1,13 @@
 import BackLink from "@/components/BackLink";
 import CampaignForm from "@/components/CampaignForm";
+import { isUuid } from "@/utils/uuid";
 
-export default function NewCampaignPage() {
+export default async function NewCampaignPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gameSystemId?: string | string[] }>;
+}) {
+  const { gameSystemId } = await searchParams;
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <BackLink href="/campaign-opened" label="Campagnes ouvertes" />
@@ -15,7 +21,13 @@ export default function NewCampaignPage() {
         </p>
       </header>
 
-      <CampaignForm />
+      <CampaignForm
+        defaultGameSystemId={
+          typeof gameSystemId === "string" && isUuid(gameSystemId)
+            ? gameSystemId
+            : undefined
+        }
+      />
     </main>
   );
 }

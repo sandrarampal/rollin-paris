@@ -1,8 +1,16 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { CreateGameSystemDto } from './create-game-system.dto';
 import { IsNotEmpty, IsString, MinLength, IsOptional } from 'class-validator';
 
-export class UpdateGameSystemDto extends PartialType(CreateGameSystemDto) {
+// Les tags ne se modifient pas (pas de besoin côté front pour l'instant)
+export class UpdateGameSystemDto extends PartialType(
+  OmitType(CreateGameSystemDto, ['tags'] as const),
+) {
   @ApiProperty({ example: 'Donjons & Dragons 5e', minLength: 2 })
   @IsString()
   @IsNotEmpty()

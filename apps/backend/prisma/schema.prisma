@@ -50,7 +50,7 @@ model Tag {
 }
 
 model GameSystemTag {
-  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
+  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id], onDelete: Cascade)
   gameSystemId String
 
   tag   Tag    @relation(fields: [tagId], references: [id])

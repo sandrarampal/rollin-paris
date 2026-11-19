@@ -74,10 +74,17 @@ export interface Character {
   player: { id: string; pseudo: string };
 }
 
+export interface Tag {
+  id: string;
+  name: string;
+}
+
 export interface GameSystem {
   id: string;
   name: string;
   description?: string;
+  // Présents seulement sur les routes /game-systems
+  tags?: Tag[];
 }
 
 export interface Location {
