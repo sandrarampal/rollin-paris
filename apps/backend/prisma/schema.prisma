@@ -42,7 +42,8 @@ model GameSystem {
 
 model Tag {
   id   String @id @default(uuid())
-  name String @unique
+  // citext : unicité insensible à la casse (« fantasy » = « Fantasy »)
+  name String @unique @db.Citext
 
   gameSystems GameSystemTag[]
 

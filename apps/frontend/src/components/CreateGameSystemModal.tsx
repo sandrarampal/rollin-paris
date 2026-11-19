@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, gameSystemApi } from "@/api";
+import { ApiError, type GameSystem, gameSystemApi } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
@@ -12,7 +12,7 @@ type TCreateGameSystemModal = {
   // Pré-remplit le nom (ex. la recherche qui n'a rien donné)
   defaultName?: string;
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (gameSystem: GameSystem) => void;
 };
 
 export default function CreateGameSystemModal({
@@ -55,13 +55,13 @@ export default function CreateGameSystemModal({
 
     setIsSubmitting(true);
     try {
-      await gameSystemApi.createGameSystem({
+      const created = await gameSystemApi.createGameSystem({
         name: name.trim(),
         description: description.trim() || undefined,
         // Le back nettoie et dédoublonne les tags
         tags: tags.split(",").filter((tag) => tag.trim()),
       });
-      onCreated();
+      onCreated(created);
       onClose();
     } catch (createError) {
       if (createError instanceof ApiError && createError.status === 409) {

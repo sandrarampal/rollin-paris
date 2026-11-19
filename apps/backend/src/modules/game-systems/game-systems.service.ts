@@ -18,8 +18,10 @@ function flattenTags({ tags, ...gameSystem }: GameSystemWithTagLinks) {
   return { ...gameSystem, tags: tags.map(({ tag }) => tag) };
 }
 
-// name est la seule contrainte unique de game_systems
-function throwNameConflict(error: unknown, name?: string): never {
+// name est la seule contrainte unique de game_systems que ces requêtes
+// peuvent violer : les tags sont créés à part (toTagLinks), puis seulement
+// connectés, et dédoublonnés pour la clé composite de game_system_tags
+function throwNameConflict(error: unknown, name: string): never {
   if (isUniqueConstraintError(error)) {
     throw new ConflictException(`A game system named ${name} already exists`);
   }
@@ -76,8 +78,10 @@ export class GameSystemsService {
     return this.prisma.gameSystem.delete({ where: { id } });
   }
 
-  // Tags insensibles à la casse : « fantasy » réutilise le tag « Fantasy »
-  // existant ; un tag nouveau garde la première orthographe saisie.
+  // Tags insensibles à la casse (colonne citext) : « fantasy » réutilise le
+  // tag « Fantasy » existant ; un tag nouveau garde la première orthographe
+  // saisie. createMany + skipDuplicates (ON CONFLICT DO NOTHING) reste sûr si
+  // une requête concurrente crée le même tag entre-temps.
   private async toTagLinks(tags: string[]) {
     const byKey = new Map<string, string>();
     for (const name of tags.map((tag) => tag.trim()).filter(Boolean)) {
@@ -85,23 +89,20 @@ export class GameSystemsService {
       if (!byKey.has(name.toLowerCase())) byKey.set(name.toLowerCase(), name);
     }
     if (byKey.size === 0) return [];
+    const names = [...byKey.values()];
 
+    await this.prisma.tag.createMany({
+      data: names.map((name) => ({ name })),
+      skipDuplicates: true,
+    });
     const existing = await this.prisma.tag.findMany({
       where: {
-        OR: [...byKey.values()].map((name) => ({
+        OR: names.map((name) => ({
           name: { equals: name, mode: 'insensitive' as const },
         })),
       },
     });
-    const existingByKey = new Map(
-      existing.map((tag) => [tag.name.toLowerCase(), tag]),
-    );
 
-    return [...byKey].map(([key, name]) => {
-      const tag = existingByKey.get(key);
-      return {
-        tag: tag ? { connect: { id: tag.id } } : { create: { name } },
-      };
-    });
+    return existing.map((tag) => ({ tag: { connect: { id: tag.id } } }));
   }
 }

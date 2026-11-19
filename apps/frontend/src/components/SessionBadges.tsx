@@ -1,5 +1,6 @@
 import type { SessionSummary } from "@/api";
 import { getParticipationLabel } from "@/utils/sessionLabels";
+import Tag from "@/components/Tag";
 
 // Seul PUBLISHED n'a pas de badge : c'est l'état attendu d'une séance
 const STATUS_LABELS: Record<
@@ -19,9 +20,7 @@ type TSessionBadges = {
 export default function SessionBadges({ session }: TSessionBadges) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="rounded-sm border border-border-strong px-2 py-0.5 font-display text-tag uppercase tracking-wider text-gold">
-        {session.gameSystem.name}
-      </span>
+      <Tag>{session.gameSystem.name}</Tag>
       {session.status !== "PUBLISHED" && (
         <span className="rounded-sm border border-border px-2 py-0.5 font-display text-tag uppercase tracking-wider text-muted">
           {STATUS_LABELS[session.status]}

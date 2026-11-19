@@ -14,7 +14,7 @@ describe('GameSystemsService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
-    tag: { findMany: jest.Mock };
+    tag: { findMany: jest.Mock; createMany: jest.Mock };
   };
 
   const gameSystem = {
@@ -41,7 +41,7 @@ describe('GameSystemsService', () => {
         update: jest.fn(),
         delete: jest.fn(),
       },
-      tag: { findMany: jest.fn() },
+      tag: { findMany: jest.fn(), createMany: jest.fn() },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -72,12 +72,15 @@ describe('GameSystemsService', () => {
         data: { ...dto, tags: { create: [] } },
         include: withTags,
       });
+      expect(prisma.tag.createMany).not.toHaveBeenCalled();
       expect(prisma.tag.findMany).not.toHaveBeenCalled();
       expect(result).toEqual({ ...gameSystem, tags: [] });
     });
 
     it('deduplicates tags ignoring case and whitespace, keeping the first spelling', async () => {
-      prisma.tag.findMany.mockResolvedValue([]);
+      const gothique = { id: 'tag-2', name: 'Gothique' };
+      const horreur = { id: 'tag-3', name: 'Horreur' };
+      prisma.tag.findMany.mockResolvedValue([horreur, gothique]);
       prisma.gameSystem.create.mockResolvedValue(gameSystemRow);
 
       const result = await service.create({
@@ -85,6 +88,10 @@ describe('GameSystemsService', () => {
         tags: [' Horreur', 'horreur ', 'HORREUR', 'Gothique', '  '],
       });
 
+      expect(prisma.tag.createMany).toHaveBeenCalledWith({
+        data: [{ name: 'Horreur' }, { name: 'Gothique' }],
+        skipDuplicates: true,
+      });
       expect(prisma.tag.findMany).toHaveBeenCalledWith({
         where: {
           OR: [
@@ -98,8 +105,8 @@ describe('GameSystemsService', () => {
           name: gameSystem.name,
           tags: {
             create: [
-              { tag: { create: { name: 'Horreur' } } },
-              { tag: { create: { name: 'Gothique' } } },
+              { tag: { connect: { id: horreur.id } } },
+              { tag: { connect: { id: gothique.id } } },
             ],
           },
         },

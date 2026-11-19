@@ -7,10 +7,8 @@ import Card from "@/components/Card";
 import CreateGameSystemModal from "@/components/CreateGameSystemModal";
 import Input from "@/components/Input";
 import Select from "@/components/Select";
+import Tag from "@/components/Tag";
 import useGameSystems from "@/hook/useGameSystems";
-
-const TAG_CLASS =
-  "rounded-sm border border-border-strong px-2 py-0.5 font-display text-tag uppercase tracking-wider text-gold";
 
 export default function GameSystemsPage() {
   const { gameSystems, isLoading, error, reload } = useGameSystems();
@@ -83,6 +81,11 @@ export default function GameSystemsPage() {
         <p role="alert" className="text-body text-error">
           Impossible de charger les systèmes de jeu : {error.message}
         </p>
+      ) : filtered.length === 0 && selectedTag ? (
+        // Le filtre de tag peut masquer un système existant : pas d'invitation à le créer
+        <p className="text-body text-muted">
+          Aucun système de jeu ne correspond à ces filtres.
+        </p>
       ) : filtered.length === 0 ? (
         <div className="flex flex-col items-start gap-3">
           <p className="text-body text-muted">
@@ -106,8 +109,8 @@ export default function GameSystemsPage() {
                 {system.tags && system.tags.length > 0 && (
                   <ul className="flex flex-wrap gap-2" aria-label="Tags">
                     {system.tags.map((tag) => (
-                      <li key={tag.id} className={TAG_CLASS}>
-                        {tag.name}
+                      <li key={tag.id}>
+                        <Tag>{tag.name}</Tag>
                       </li>
                     ))}
                   </ul>
@@ -134,7 +137,7 @@ export default function GameSystemsPage() {
         open={isModalOpen}
         defaultName={query.trim()}
         onClose={() => setIsModalOpen(false)}
-        onCreated={reload}
+        onCreated={() => reload()}
       />
     </main>
   );
