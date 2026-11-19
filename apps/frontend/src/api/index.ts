@@ -5,5 +5,6 @@ export * as campaignApi from "./campaign";
 export * as characterApi from "./character";
 export * as gameSystemApi from "./gameSystem";
 export * as locationApi from "./location";
+export * as questionApi from "./question";
 export * as sessionApi from "./session";
 export * as userApi from "./users";

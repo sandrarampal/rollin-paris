@@ -10,6 +10,7 @@ import CampaignDescription from "@/components/CampaignDescription";
 import CampaignDetailHeader from "@/components/CampaignDetailHeader";
 import CampaignDetailInfos from "@/components/CampaignDetailInfos";
 import CampaignPlayers from "@/components/CampaignPlayers";
+import CampaignQuestions from "@/components/CampaignQuestions";
 import useAuth from "@/hook/useAuth";
 import useCampaign from "@/hook/useCampaign";
 import { getRemainingSeats } from "@/utils/campaignLabels";
@@ -89,6 +90,11 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
               getRemainingSeats(campaign) !== 0 &&
               user && <CampaignApplication campaign={campaign} />
             )}
+            <CampaignQuestions
+              campaign={campaign}
+              userId={user?.id}
+              isGameMaster={isGameMaster}
+            />
           </article>
         )
       )}
