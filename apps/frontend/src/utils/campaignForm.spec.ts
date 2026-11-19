@@ -123,6 +123,7 @@ describe("fromCampaign", () => {
     experienceLevel: null,
     gameMasterId: "gm-1",
     gameSystemId: "system-1",
+    updatedAt: "2026-11-19T00:00:00.000Z",
   };
 
   it("convertit la campagne en valeurs de formulaire", () => {

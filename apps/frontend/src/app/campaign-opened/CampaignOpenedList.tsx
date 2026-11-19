@@ -1,11 +1,11 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import type { FindCampaignsQuery } from "@/api/campaign";
 import CampaignCard from "@/components/CampaignCard";
 import CampaignFilters from "@/components/CampaignFilters";
 import useCampaigns from "@/hook/useCampaigns";
+import useUrlFilters from "@/hook/useUrlFilters";
 import { EXPERIENCE_LEVEL_LABELS } from "@/utils/campaignLabels";
 
 // Nom des paramètres d'URL ; `q` est partagé avec la SearchBar du header
@@ -25,15 +25,13 @@ function parseGameSystemId(value: string | null) {
 function parseExperienceLevel(
   value: string | null,
 ): FindCampaignsQuery["experienceLevel"] {
-  return value && value in EXPERIENCE_LEVEL_LABELS
+  return value && Object.hasOwn(EXPERIENCE_LEVEL_LABELS, value)
     ? (value as FindCampaignsQuery["experienceLevel"])
     : undefined;
 }
 
 export default function CampaignOpenedList() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams, setFilters } = useUrlFilters(PARAMS);
 
   // Les filtres sont lus depuis l'URL : partageables et conservés au rechargement
   const filters = useMemo<FindCampaignsQuery>(
@@ -45,21 +43,6 @@ export default function CampaignOpenedList() {
       ),
     }),
     [searchParams],
-  );
-
-  const handleFiltersChange = useCallback(
-    (next: FindCampaignsQuery) => {
-      const params = new URLSearchParams();
-      for (const [key, param] of Object.entries(PARAMS)) {
-        const value = next[key as keyof FindCampaignsQuery];
-        if (value) params.set(param, value);
-      }
-      const search = params.toString();
-      router.replace(search ? `${pathname}?${search}` : pathname, {
-        scroll: false,
-      });
-    },
-    [router, pathname],
   );
 
   const {
@@ -82,7 +65,7 @@ export default function CampaignOpenedList() {
         </p>
       </header>
 
-      <CampaignFilters value={filters} onChange={handleFiltersChange} />
+      <CampaignFilters value={filters} onChange={setFilters} />
 
       {isLoading ? (
         <p className="text-body text-muted">Chargement des campagnes…</p>

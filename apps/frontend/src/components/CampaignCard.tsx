@@ -8,9 +8,15 @@ import { getCampaignDetails } from "@/utils/campaignLabels";
 type TCampaignCard = {
   campaign: Campaign;
   href: string;
+  // Badges affichés à côté du système de jeu (rôle, statut…)
+  badges?: string[];
 };
 
-export default function CampaignCard({ campaign, href }: TCampaignCard) {
+export default function CampaignCard({
+  campaign,
+  href,
+  badges = [],
+}: TCampaignCard) {
   const details = getCampaignDetails(campaign);
 
   return (
@@ -23,8 +29,14 @@ export default function CampaignCard({ campaign, href }: TCampaignCard) {
         className="flex flex-col gap-4 transition-colors group-hover:border-gold sm:flex-row sm:items-center sm:gap-6"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {campaign.gameSystem && (
-            <Tag className="self-start">{campaign.gameSystem.name}</Tag>
+          {(campaign.gameSystem || badges.length > 0) && (
+            <div className="flex flex-wrap gap-2">
+              {campaign.gameSystem && <Tag>{campaign.gameSystem.name}</Tag>}
+              {/* Deux badges peuvent avoir le même libellé : clé par position */}
+              {badges.map((badge, index) => (
+                <Tag key={index}>{badge}</Tag>
+              ))}
+            </div>
           )}
 
           <h2 className="font-display text-lead font-bold text-foreground transition-colors group-hover:text-gold">

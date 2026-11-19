@@ -23,6 +23,7 @@ export interface Campaign {
   experienceLevel: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS" | null;
   gameMasterId: string;
   gameSystemId: string;
+  updatedAt: string;
   gameSystem?: { name: string };
   gameMaster?: { pseudo: string };
   // Nombre de joueurs acceptés

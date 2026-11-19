@@ -1,5 +1,5 @@
 import { Clock, type LucideIcon, Signal, Users } from "lucide-react";
-import type { Campaign } from "@/api";
+import type { Campaign, MyCampaign } from "@/api";
 
 export type ExperienceLevel = NonNullable<Campaign["experienceLevel"]>;
 
@@ -66,4 +66,34 @@ export const getCampaignDetails = (campaign: Campaign): CampaignDetail[] => {
   }
 
   return details;
+};
+
+export const CAMPAIGN_STATUS_LABELS: Record<Campaign["status"], string> = {
+  OPEN: "Ouverte",
+  CLOSED: "Fermée",
+  PAUSED: "En pause",
+  COMPLETED: "Terminée",
+};
+
+export type CampaignRole = MyCampaign["myRole"];
+
+export const CAMPAIGN_ROLE_LABELS: Record<CampaignRole, string> = {
+  GAME_MASTER: "MJ",
+  PLAYER: "Joueur",
+};
+
+// Répartit mes campagnes entre ouvertes (qui recrutent) et fermées (fermées,
+// en pause ou terminées), en ne gardant que le rôle demandé s'il est précisé
+export const splitMyCampaigns = (
+  campaigns: MyCampaign[],
+  role?: CampaignRole,
+): { opened: MyCampaign[]; closed: MyCampaign[] } => {
+  const filtered = role
+    ? campaigns.filter((campaign) => campaign.myRole === role)
+    : campaigns;
+
+  return {
+    opened: filtered.filter((campaign) => campaign.status === "OPEN"),
+    closed: filtered.filter((campaign) => campaign.status !== "OPEN"),
+  };
 };
