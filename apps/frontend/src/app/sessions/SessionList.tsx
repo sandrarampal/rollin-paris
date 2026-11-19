@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import Button from "@/components/Button";
 import SessionCard from "@/components/SessionCard";
 import SessionFilters, {
@@ -10,6 +9,7 @@ import SessionFilters, {
   toOneShot,
 } from "@/components/SessionFilters";
 import useSessions from "@/hook/useSessions";
+import useUrlFilters from "@/hook/useUrlFilters";
 import {
   formatDayLabel,
   groupSessionsByDay,
@@ -43,9 +43,7 @@ const parseFromDay = (value: string | null) => {
 };
 
 export default function SessionList() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { searchParams, setFilters } = useUrlFilters(URL_PARAMS);
 
   // Les filtres sont lus depuis l'URL : partageables et conservés au rechargement
   const filters = useMemo<SessionFiltersValue>(
@@ -58,21 +56,6 @@ export default function SessionList() {
       toDay: parseDay(searchParams.get(URL_PARAMS.toDay)),
     }),
     [searchParams],
-  );
-
-  const handleFiltersChange = useCallback(
-    (next: SessionFiltersValue) => {
-      const params = new URLSearchParams();
-      for (const [key, param] of Object.entries(URL_PARAMS)) {
-        const value = next[key as keyof SessionFiltersValue];
-        if (value) params.set(param, value === true ? "1" : value);
-      }
-      const search = params.toString();
-      router.replace(search ? `${pathname}?${search}` : pathname, {
-        scroll: false,
-      });
-    },
-    [router, pathname],
   );
 
   // Recalculé à chaque rendu : passé minuit, un début devenu « aujourd'hui »
@@ -116,7 +99,7 @@ export default function SessionList() {
         <Button content="Nouvelle séance" variant="gold" href="/sessions/new" />
       </header>
 
-      <SessionFilters value={filters} onChange={handleFiltersChange} />
+      <SessionFilters value={filters} onChange={setFilters} />
 
       {range === null ? (
         <p role="alert" className="text-body text-error">

@@ -27,7 +27,14 @@ function getErrorMessage(error: Error): string {
 const fetchSessions = (campaignId: string) =>
   sessionApi.getSessions({ campaignId, take: 100 });
 
-export default function CampaignJoinedDetail({ id }: { id: string }) {
+export default function CampaignJoinedDetail({
+  id,
+  backHref = "/campaign-joined",
+}: {
+  id: string;
+  // Lien retour vers la liste, avec ses filtres
+  backHref?: string;
+}) {
   const { campaign, isLoading, error, reload } = useCampaign(id);
   const { user } = useAuth();
   const isGameMaster = !!campaign && user?.id === campaign.gameMasterId;
@@ -38,8 +45,7 @@ export default function CampaignJoinedDetail({ id }: { id: string }) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* /campaign-joined n'est pas encore implémentée : on revient au dashboard */}
-        <BackLink href="/dashboard" label="Tableau de bord" />
+        <BackLink href={backHref} label="Mes campagnes" />
         {isGameMaster && (
           <div className="flex gap-3">
             <Button
