@@ -167,3 +167,16 @@ export interface Paginated<T> {
   take: number;
   skip: number;
 }
+
+// Question publique posée au MJ sur une campagne (GET /campaigns/:id/questions)
+export interface CampaignQuestion {
+  id: string;
+  question: string;
+  answer: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  campaignId: string;
+  authorId: string;
+  author: { id: string; pseudo: string };
+}
