@@ -2,6 +2,7 @@ import { ChevronRight, Crown } from "lucide-react";
 import Link from "next/link";
 import type { Campaign } from "@/api";
 import Card from "@/components/Card";
+import Tag from "@/components/Tag";
 import { getCampaignDetails } from "@/utils/campaignLabels";
 
 type TCampaignCard = {
@@ -23,9 +24,7 @@ export default function CampaignCard({ campaign, href }: TCampaignCard) {
       >
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {campaign.gameSystem && (
-            <span className="self-start rounded-sm border border-border-strong px-2 py-0.5 font-display text-tag uppercase tracking-wider text-gold">
-              {campaign.gameSystem.name}
-            </span>
+            <Tag className="self-start">{campaign.gameSystem.name}</Tag>
           )}
 
           <h2 className="font-display text-lead font-bold text-foreground transition-colors group-hover:text-gold">

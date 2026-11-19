@@ -42,7 +42,8 @@ model GameSystem {
 
 model Tag {
   id   String @id @default(uuid())
-  name String @unique
+  // citext : unicité insensible à la casse (« fantasy » = « Fantasy »)
+  name String @unique @db.Citext
 
   gameSystems GameSystemTag[]
 
@@ -50,7 +51,7 @@ model Tag {
 }
 
 model GameSystemTag {
-  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
+  gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id], onDelete: Cascade)
   gameSystemId String
 
   tag   Tag    @relation(fields: [tagId], references: [id])

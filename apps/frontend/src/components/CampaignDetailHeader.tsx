@@ -1,5 +1,6 @@
 import { Crown } from "lucide-react";
 import type { Campaign } from "@/api";
+import Tag from "@/components/Tag";
 
 // Une campagne en pause peut rouvrir : on ne la présente pas comme fermée
 const STATUS_MESSAGES: Record<Exclude<Campaign["status"], "OPEN">, string> = {
@@ -18,9 +19,7 @@ export default function CampaignDetailHeader({
   return (
     <header className="flex flex-col gap-2">
       {campaign.gameSystem && (
-        <span className="self-start rounded-sm border border-border-strong px-2 py-0.5 font-display text-tag uppercase tracking-wider text-gold">
-          {campaign.gameSystem.name}
-        </span>
+        <Tag className="self-start">{campaign.gameSystem.name}</Tag>
       )}
 
       <h1 className="font-display text-h1 font-bold text-gold">

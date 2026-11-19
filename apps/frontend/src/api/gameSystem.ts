@@ -4,9 +4,12 @@ import { GameSystem } from "./types";
 export interface CreateGameSystemPayload {
   name: string;
   description?: string;
+  tags?: string[];
 }
 
-export type UpdateGameSystemPayload = Partial<CreateGameSystemPayload>;
+export type UpdateGameSystemPayload = Partial<
+  Omit<CreateGameSystemPayload, "tags">
+>;
 
 export function createGameSystem(
   payload: CreateGameSystemPayload,
