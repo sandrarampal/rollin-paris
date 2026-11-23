@@ -23,7 +23,9 @@ export type ApiErrorCode =
   | "OUTSIDE_LOCATION_AVAILABILITY"
   | "LOCATION_ALREADY_BOOKED"
   | "HAS_ACTIVE_CAMPAIGNS"
-  | "HAS_UPCOMING_SESSIONS";
+  | "HAS_UPCOMING_SESSIONS"
+  | "INVALID_CURRENT_PASSWORD"
+  | "EMAIL_TAKEN";
 
 export class ApiError extends Error {
   constructor(

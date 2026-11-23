@@ -4,9 +4,11 @@ import { useState } from "react";
 import { userApi } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
-import { profileErrorMessage } from "@/components/ProfileInfoForm";
+import useAuth from "@/hook/useAuth";
+import profileErrorMessage from "@/utils/profileErrorMessage";
 
-export default function PasswordForm() {
+export default function PasswordForm({ email }: { email: string }) {
+  const { login } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -24,15 +26,21 @@ export default function PasswordForm() {
     setIsSaving(true);
     try {
       await userApi.updateUser({ password, currentPassword });
-      setCurrentPassword("");
-      setPassword("");
-      setConfirmation("");
-      setSaved(true);
     } catch (submitError) {
       setError(profileErrorMessage(submitError));
-    } finally {
       setIsSaving(false);
+      return;
     }
+
+    // Le back invalide les tokens émis avant le changement (y compris le
+    // nôtre) : on en récupère un nouveau avec le nouveau mot de passe.
+    // En cas d'échec, le prochain appel tombera en 401 et renverra au login.
+    await login({ email, password }).catch(() => undefined);
+    setCurrentPassword("");
+    setPassword("");
+    setConfirmation("");
+    setSaved(true);
+    setIsSaving(false);
   };
 
   return (

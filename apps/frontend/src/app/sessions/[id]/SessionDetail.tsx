@@ -82,7 +82,7 @@ export default function SessionDetail({ id }: { id: string }) {
             <SessionInfos session={session} />
             <SessionPlayers session={session} />
 
-            {user?.id === session.gameMaster.id ? (
+            {user && user.id === session.gameMaster?.id ? (
               session.status !== "CANCELLED" &&
               session.status !== "COMPLETED" && (
                 <SessionInvite session={session} onInvited={reload} />
@@ -114,7 +114,7 @@ function SessionHeader({ session }: { session: TSession }) {
       </p>
       <p className="flex items-center gap-1.5 text-label text-muted">
         <Crown className="size-3.5 shrink-0" aria-hidden />
-        MJ : {session.gameMaster.pseudo}
+        MJ : {session.gameMaster?.pseudo ?? "compte supprimé"}
       </p>
       {session.theme && (
         <p className="text-body text-foreground/80">{session.theme}</p>

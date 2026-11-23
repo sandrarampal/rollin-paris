@@ -55,6 +55,18 @@ export class TokenRevocationService implements OnModuleInit, OnModuleDestroy {
     return revoked !== null;
   }
 
+  // Vrai quand le token a été émis avant un changement de mot de passe, ou
+  // que le compte n'existe plus : toutes les sessions ouvertes sont coupées
+  async isInvalidatedForUser(userId: string, issuedAt?: number): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { tokensValidAfter: true },
+    });
+    if (!user) return true;
+    if (!user.tokensValidAfter || issuedAt === undefined) return false;
+    return issuedAt * 1000 < user.tokensValidAfter.getTime();
+  }
+
   // Un token expiré est déjà rejeté par verifyAsync, inutile de le conserver.
   purgeExpired() {
     return this.prisma.revokedToken.deleteMany({

@@ -14,10 +14,11 @@ export interface Campaign {
     name: string;
   };
   gameSystemId: string;
+  // null : le MJ a supprimé son compte
   gameMaster: {
     pseudo: string;
-  };
-  gameMasterId: string;
+  } | null;
+  gameMasterId: string | null;
   _count: { memberships: number };
   memberships?: { user: { id: string; pseudo: string } }[];
 }

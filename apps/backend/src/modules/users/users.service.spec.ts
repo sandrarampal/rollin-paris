@@ -198,10 +198,9 @@ describe('UsersService', () => {
     });
 
     it('throws ConflictException when the new email belongs to another user', async () => {
-      prisma.user.findUnique
-        .mockResolvedValueOnce(userWithHash)
-        .mockResolvedValueOnce({ ...safeUser, id: 'other-user' });
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      prisma.user.update.mockRejectedValue(uniqueConstraintError);
 
       await expect(
         service.update(safeUser.id, {
@@ -209,13 +208,10 @@ describe('UsersService', () => {
           currentPassword: 'good',
         }),
       ).rejects.toThrow(ConflictException);
-      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('allows keeping the same email without current password', async () => {
-      prisma.user.findUnique
-        .mockResolvedValueOnce(userWithHash)
-        .mockResolvedValueOnce(safeUser);
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
       prisma.user.update.mockResolvedValue(safeUser);
 
       const result = await service.update(safeUser.id, {
@@ -239,7 +235,10 @@ describe('UsersService', () => {
       expect(bcrypt.hash).toHaveBeenCalledWith('new-password123', 10);
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: safeUser.id },
-        data: { passwordHash: 'hashed-password' },
+        data: {
+          passwordHash: 'hashed-password',
+          tokensValidAfter: expect.any(Date) as Date,
+        },
         select: expect.any(Object),
       });
     });

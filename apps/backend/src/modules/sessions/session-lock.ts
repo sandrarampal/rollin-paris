@@ -5,7 +5,7 @@ export type LockedSession = {
   startsAt: Date;
   endsAt: Date;
   locationId: string;
-  gameMasterId: string;
+  gameMasterId: string | null;
   campaignId: string | null;
   maxPlayers: number | null;
 };

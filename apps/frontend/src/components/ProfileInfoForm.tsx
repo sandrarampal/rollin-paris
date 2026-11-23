@@ -1,19 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ApiError, type User, userApi } from "@/api";
+import { type User, userApi } from "@/api";
 import Button from "@/components/Button";
 import Input from "@/components/Input";
 import useAuth from "@/hook/useAuth";
-
-export function profileErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 403) return "Mot de passe actuel incorrect.";
-    if (error.status === 409) return "Cet email est déjà utilisé.";
-    if (error.status === 400) return error.message;
-  }
-  return "L'enregistrement a échoué.";
-}
+import profileErrorMessage from "@/utils/profileErrorMessage";
 
 export default function ProfileInfoForm({ user }: { user: User }) {
   const { refreshUser } = useAuth();
@@ -38,15 +30,18 @@ export default function ProfileInfoForm({ user }: { user: User }) {
         avatarUrl: avatarUrl.trim() || null,
         ...(emailChanged ? { email: email.trim(), currentPassword } : {}),
       });
-      // Met à jour le pseudo/avatar affichés partout (sidebar, en-tête)
-      await refreshUser();
-      setCurrentPassword("");
-      setSaved(true);
     } catch (submitError) {
       setError(profileErrorMessage(submitError));
-    } finally {
       setIsSaving(false);
+      return;
     }
+
+    setCurrentPassword("");
+    setSaved(true);
+    // Met à jour le pseudo/avatar affichés partout (sidebar, en-tête) ; un
+    // échec ici ne remet pas en cause l'enregistrement déjà fait
+    await refreshUser().catch(() => undefined);
+    setIsSaving(false);
   };
 
   return (

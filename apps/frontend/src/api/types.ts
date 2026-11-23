@@ -21,11 +21,12 @@ export interface Campaign {
   maxPlayers: number | null;
   averageSessionDuration: number | null;
   experienceLevel: "BEGINNER" | "INTERMEDIATE" | "EXPERT" | "ALL_LEVELS" | null;
-  gameMasterId: string;
+  // null quand le MJ a supprimé son compte
+  gameMasterId: string | null;
   gameSystemId: string;
   updatedAt: string;
   gameSystem?: { name: string };
-  gameMaster?: { pseudo: string };
+  gameMaster?: { pseudo: string } | null;
   // Nombre de joueurs acceptés
   _count?: { memberships: number };
   // Joueurs acceptés, renvoyés seulement par le détail d'une campagne
@@ -133,7 +134,8 @@ export interface SessionSummary {
   locationNote: string | null;
   gameSystem: { id: string; name: string };
   location: { id: string; name: string; city: string };
-  gameMaster: { id: string; pseudo: string };
+  // null quand le MJ a supprimé son compte
+  gameMaster: { id: string; pseudo: string } | null;
   // null pour un one-shot
   campaign: { id: string; name: string } | null;
   seats: {

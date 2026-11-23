@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import NotificationsButton from "@/components/NotificationsButton";
 import SearchBar from "@/components/SearchBar";
@@ -29,18 +30,9 @@ export default function PrivateHeader() {
               href="/profile"
               aria-label="Mon profil"
               title={user.pseudo}
-              className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold font-display text-label font-bold text-gold transition-opacity hover:opacity-80"
+              className="rounded-full transition-opacity hover:opacity-80"
             >
-              {user.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- URL externe libre
-                <img
-                  src={user.avatarUrl}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              ) : (
-                user.pseudo.charAt(0).toUpperCase()
-              )}
+              <Avatar user={user} className="size-8 text-label" />
             </Link>
           )}
           <Button
