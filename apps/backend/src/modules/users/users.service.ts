@@ -1,8 +1,10 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { CampaignStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
@@ -91,7 +93,10 @@ export class UsersService {
   // L'id provient du JWT (routes /me) : pas de pré-vérification d'existence,
   // un compte supprimé entre-temps est géré par le catch P2025 ci-dessous.
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
-    const { password, email, ...rest } = updateUserDto;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { password, email, currentPassword, ...rest } = updateUserDto;
+
+    await this.assertCurrentPassword(id, updateUserDto);
 
     // Vérification que l'email n'existe pas déjà
     if (email) {
@@ -132,9 +137,61 @@ export class UsersService {
     }
   }
 
+  // 403 et non 401 : le front traite un 401 comme une session expirée
+  private async assertCurrentPassword(
+    id: string,
+    { email, password, currentPassword }: UpdateUserDto,
+  ): Promise<void> {
+    if (!email && !password) return;
+
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`User with id ${id} not found`);
+    }
+
+    // Renvoyer son email actuel ne demande pas de vérification
+    if (!password && email === user.email) return;
+
+    if (
+      !currentPassword ||
+      !(await bcrypt.compare(currentPassword, user.passwordHash))
+    ) {
+      throw new ForbiddenException('Current password is invalid');
+    }
+  }
+
+  // Les données liées partent en cascade (schéma) : on refuse seulement si
+  // la suppression casserait une campagne en cours ou une séance à venir
   async remove(id: string): Promise<void> {
     try {
-      await this.prisma.user.delete({ where: { id } });
+      await this.prisma.$transaction(async (tx) => {
+        const activeCampaign = await tx.campaign.findFirst({
+          where: {
+            gameMasterId: id,
+            status: { not: CampaignStatus.COMPLETED },
+          },
+          select: { id: true },
+        });
+        if (activeCampaign) {
+          throw new ConflictException({
+            message: 'You still run a campaign that is not completed',
+            code: 'HAS_ACTIVE_CAMPAIGNS',
+          });
+        }
+
+        const upcomingSession = await tx.session.findFirst({
+          where: { gameMasterId: id, startsAt: { gte: new Date() } },
+          select: { id: true },
+        });
+        if (upcomingSession) {
+          throw new ConflictException({
+            message: 'You still run an upcoming session',
+            code: 'HAS_UPCOMING_SESSIONS',
+          });
+        }
+
+        await tx.user.delete({ where: { id } });
+      });
     } catch (error) {
       if (isRecordNotFoundError(error)) {
         throw new NotFoundException(`User with id ${id} not found`);

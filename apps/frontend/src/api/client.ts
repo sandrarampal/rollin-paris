@@ -21,7 +21,9 @@ export type ApiErrorCode =
   | "CAMPAIGN_NOT_FOUND"
   | "LOCATION_NOT_FOUND"
   | "OUTSIDE_LOCATION_AVAILABILITY"
-  | "LOCATION_ALREADY_BOOKED";
+  | "LOCATION_ALREADY_BOOKED"
+  | "HAS_ACTIVE_CAMPAIGNS"
+  | "HAS_UPCOMING_SESSIONS";
 
 export class ApiError extends Error {
   constructor(

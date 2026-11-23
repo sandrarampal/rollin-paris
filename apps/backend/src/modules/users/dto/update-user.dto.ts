@@ -28,6 +28,14 @@ export class UpdateUserDto {
   @IsOptional()
   password?: string;
 
+  @ApiPropertyOptional({
+    example: 'AncienMotDePasse123',
+    description: "Obligatoire pour changer l'email ou le mot de passe",
+  })
+  @IsString()
+  @IsOptional()
+  currentPassword?: string;
+
   @ApiPropertyOptional({ example: 'https://example.com/avatar.png' })
   @IsUrl()
   @IsOptional()

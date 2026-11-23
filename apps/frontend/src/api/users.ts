@@ -13,6 +13,9 @@ export type UpdateUserPayload = {
   email?: string;
   pseudo?: string;
   avatarUrl?: string | null;
+  password?: string;
+  // Exigé par le back pour changer l'email ou le mot de passe
+  currentPassword?: string;
 };
 
 export function getUsers(): Promise<User[]> {
@@ -31,17 +34,14 @@ export function getUser(): Promise<User> {
   return apiFetch<User>(`/users/me`);
 }
 
-export function updateUsers(
-  payload: UpdateUserPayload,
-  id: string,
-): Promise<User> {
+export function updateUser(payload: UpdateUserPayload): Promise<User> {
   return apiFetch<User>(`/users/me`, {
     method: "PUT",
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteUser(id: string): Promise<void> {
+export function deleteUser(): Promise<void> {
   return apiFetch(`/users/me`, {
     method: "DELETE",
   });

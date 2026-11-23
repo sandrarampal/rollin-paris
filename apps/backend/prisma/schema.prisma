@@ -120,7 +120,7 @@ model Campaign {
   gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
   gameSystemId String
 
-  gameMaster   User   @relation("CampaignGameMaster", fields: [gameMasterId], references: [id])
+  gameMaster   User   @relation("CampaignGameMaster", fields: [gameMasterId], references: [id], onDelete: Cascade)
   gameMasterId String
 
   questions    CampaignQuestion[]
@@ -143,7 +143,7 @@ model CampaignQuestion {
   campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   campaignId String
 
-  author   User   @relation(fields: [authorId], references: [id])
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
   authorId String
 
   @@index([campaignId])
@@ -162,10 +162,10 @@ model CampaignApplication {
   status    ApplicationStatus @default(PENDING)
   createdAt DateTime          @default(now())
 
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   campaignId String
 
-  applicant   User   @relation(fields: [applicantId], references: [id])
+  applicant   User   @relation(fields: [applicantId], references: [id], onDelete: Cascade)
   applicantId String
 
   @@unique([campaignId, applicantId])
@@ -182,10 +182,10 @@ model CampaignMembership {
   role     CampaignRole @default(PLAYER)
   joinedAt DateTime     @default(now())
 
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   campaignId String
 
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
 
   @@unique([campaignId, userId])
@@ -203,10 +203,10 @@ model Character {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  campaign   Campaign @relation(fields: [campaignId], references: [id])
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   campaignId String
 
-  player   User   @relation(fields: [playerId], references: [id])
+  player   User   @relation(fields: [playerId], references: [id], onDelete: Cascade)
   playerId String
 
   @@map("characters")
@@ -235,7 +235,7 @@ model Session {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  campaign   Campaign? @relation(fields: [campaignId], references: [id])
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   campaignId String?
 
   gameSystem   GameSystem @relation(fields: [gameSystemId], references: [id])
@@ -244,7 +244,7 @@ model Session {
   location   Location @relation(fields: [locationId], references: [id])
   locationId String
 
-  gameMaster   User   @relation("SessionGameMaster", fields: [gameMasterId], references: [id])
+  gameMaster   User   @relation("SessionGameMaster", fields: [gameMasterId], references: [id], onDelete: Cascade)
   gameMasterId String
 
   participants SessionParticipant[]
@@ -272,10 +272,10 @@ model SessionParticipant {
   status   ParticipationStatus    @default(PENDING)
   joinedAt DateTime               @default(now())
 
-  session   Session @relation(fields: [sessionId], references: [id])
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   sessionId String
 
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
 
   @@unique([sessionId, userId])
