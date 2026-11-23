@@ -1,9 +1,15 @@
+"use client";
+
 import Link from "next/link";
+import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import NotificationsButton from "@/components/NotificationsButton";
 import SearchBar from "@/components/SearchBar";
+import useAuth from "@/hook/useAuth";
 
 export default function PrivateHeader() {
+  const { user } = useAuth();
+
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
@@ -19,6 +25,16 @@ export default function PrivateHeader() {
 
         <div className="flex items-center gap-2">
           <NotificationsButton />
+          {user && (
+            <Link
+              href="/profile"
+              aria-label="Mon profil"
+              title={user.pseudo}
+              className="rounded-full transition-opacity hover:opacity-80"
+            >
+              <Avatar user={user} className="size-8 text-label" />
+            </Link>
+          )}
           <Button
             content="Nouvelle campagne"
             variant="gold"

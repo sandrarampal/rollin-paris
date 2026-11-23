@@ -5,6 +5,7 @@ import {
   Dices,
   LayoutDashboard,
   Megaphone,
+  UserRound,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,6 +19,7 @@ const NAV_ITEMS = [
   { href: "/campaign-joined", label: "Mes campagnes", icon: Users },
   { href: "/sessions", label: "Sessions", icon: CalendarDays },
   { href: "/game-systems", label: "Systèmes de jeu", icon: Dices },
+  { href: "/profile", label: "Mon profil", icon: UserRound },
 ];
 
 export default function Sidebar() {

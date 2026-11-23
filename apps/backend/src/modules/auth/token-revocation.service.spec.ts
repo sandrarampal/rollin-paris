@@ -11,6 +11,7 @@ describe('TokenRevocationService', () => {
       findUnique: jest.Mock;
       deleteMany: jest.Mock;
     };
+    user: { findUnique: jest.Mock };
   };
 
   const token = 'some.jwt.token';
@@ -23,6 +24,7 @@ describe('TokenRevocationService', () => {
         findUnique: jest.fn(),
         deleteMany: jest.fn(),
       },
+      user: { findUnique: jest.fn() },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -64,6 +66,43 @@ describe('TokenRevocationService', () => {
       prisma.revokedToken.findUnique.mockResolvedValue(null);
 
       await expect(service.isRevoked(token)).resolves.toBe(false);
+    });
+  });
+
+  describe('isInvalidatedForUser', () => {
+    const changedAt = new Date('2026-01-01T12:00:00Z');
+    const changedAtSeconds = changedAt.getTime() / 1000;
+
+    it('invalidates tokens of a deleted user', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.isInvalidatedForUser('user-1', 1)).resolves.toBe(
+        true,
+      );
+    });
+
+    it('keeps tokens valid when the password never changed', async () => {
+      prisma.user.findUnique.mockResolvedValue({ tokensValidAfter: null });
+
+      await expect(service.isInvalidatedForUser('user-1', 1)).resolves.toBe(
+        false,
+      );
+    });
+
+    it('invalidates tokens issued before the password change', async () => {
+      prisma.user.findUnique.mockResolvedValue({ tokensValidAfter: changedAt });
+
+      await expect(
+        service.isInvalidatedForUser('user-1', changedAtSeconds - 1),
+      ).resolves.toBe(true);
+    });
+
+    it('accepts tokens issued in the same second or later', async () => {
+      prisma.user.findUnique.mockResolvedValue({ tokensValidAfter: changedAt });
+
+      await expect(
+        service.isInvalidatedForUser('user-1', changedAtSeconds),
+      ).resolves.toBe(false);
     });
   });
 });

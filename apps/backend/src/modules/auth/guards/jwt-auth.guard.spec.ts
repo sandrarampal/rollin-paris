@@ -8,7 +8,10 @@ describe('JwtAuthGuard', () => {
   let guard: JwtAuthGuard;
   let jwtService: { verifyAsync: jest.Mock };
   let reflector: { getAllAndOverride: jest.Mock };
-  let tokenRevocationService: { isRevoked: jest.Mock };
+  let tokenRevocationService: {
+    isRevoked: jest.Mock;
+    isInvalidatedForUser: jest.Mock;
+  };
 
   const createContext = (authorization?: string): ExecutionContext => {
     const request: { headers: Record<string, string>; user?: unknown } = {
@@ -27,7 +30,10 @@ describe('JwtAuthGuard', () => {
   beforeEach(() => {
     jwtService = { verifyAsync: jest.fn() };
     reflector = { getAllAndOverride: jest.fn() };
-    tokenRevocationService = { isRevoked: jest.fn().mockResolvedValue(false) };
+    tokenRevocationService = {
+      isRevoked: jest.fn().mockResolvedValue(false),
+      isInvalidatedForUser: jest.fn().mockResolvedValue(false),
+    };
     guard = new JwtAuthGuard(
       jwtService as unknown as JwtService,
       reflector as unknown as Reflector,
@@ -82,6 +88,21 @@ describe('JwtAuthGuard', () => {
     );
     expect(tokenRevocationService.isRevoked).toHaveBeenCalledWith(
       'revoked-token',
+    );
+  });
+
+  it('throws UnauthorizedException when the token predates a password change', async () => {
+    reflector.getAllAndOverride.mockReturnValue(false);
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1', iat: 100 });
+    tokenRevocationService.isInvalidatedForUser.mockResolvedValue(true);
+    const context = createContext('Bearer old-token');
+
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(tokenRevocationService.isInvalidatedForUser).toHaveBeenCalledWith(
+      'user-1',
+      100,
     );
   });
 

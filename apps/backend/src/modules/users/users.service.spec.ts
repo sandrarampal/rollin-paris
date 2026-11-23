@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { UsersService } from './users.service';
@@ -7,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 jest.mock('bcryptjs', () => ({
   hash: jest.fn(),
+  compare: jest.fn(),
 }));
 
 describe('UsersService', () => {
@@ -19,6 +24,9 @@ describe('UsersService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
+    campaign: { findFirst: jest.Mock };
+    session: { findFirst: jest.Mock };
+    $transaction: jest.Mock;
   };
 
   const uniqueConstraintError = new Prisma.PrismaClientKnownRequestError(
@@ -41,6 +49,7 @@ describe('UsersService', () => {
   };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     prisma = {
       user: {
         findMany: jest.fn(),
@@ -49,7 +58,14 @@ describe('UsersService', () => {
         update: jest.fn(),
         delete: jest.fn(),
       },
+      campaign: { findFirst: jest.fn().mockResolvedValue(null) },
+      session: { findFirst: jest.fn().mockResolvedValue(null) },
+      $transaction: jest.fn(),
     };
+    // Le callback reçoit le même mock que le client hors transaction
+    prisma.$transaction.mockImplementation(
+      (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
+    );
     (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-password');
 
     const module: TestingModule = await Test.createTestingModule({
@@ -156,20 +172,46 @@ describe('UsersService', () => {
   });
 
   describe('update', () => {
-    it('throws ConflictException when the new email belongs to another user', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce({
-        ...safeUser,
-        id: 'other-user',
-      });
+    const userWithHash = { ...safeUser, passwordHash: 'stored-hash' };
+
+    it('throws ForbiddenException when changing email without current password', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
 
       await expect(
-        service.update(safeUser.id, { email: 'taken@example.com' }),
-      ).rejects.toThrow(ConflictException);
+        service.update(safeUser.id, { email: 'new@example.com' }),
+      ).rejects.toThrow(ForbiddenException);
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
-    it('allows keeping the same email for the same user', async () => {
-      prisma.user.findUnique.mockResolvedValueOnce(safeUser);
+    it('throws ForbiddenException when the current password is wrong', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(
+        service.update(safeUser.id, {
+          password: 'new-password123',
+          currentPassword: 'wrong',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(bcrypt.compare).toHaveBeenCalledWith('wrong', 'stored-hash');
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the new email belongs to another user', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      prisma.user.update.mockRejectedValue(uniqueConstraintError);
+
+      await expect(
+        service.update(safeUser.id, {
+          email: 'taken@example.com',
+          currentPassword: 'good',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('allows keeping the same email without current password', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
       prisma.user.update.mockResolvedValue(safeUser);
 
       const result = await service.update(safeUser.id, {
@@ -177,17 +219,26 @@ describe('UsersService', () => {
       });
 
       expect(result).toEqual(safeUser);
+      expect(bcrypt.compare).not.toHaveBeenCalled();
     });
 
     it('hashes the new password when provided', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userWithHash);
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
       prisma.user.update.mockResolvedValue(safeUser);
 
-      await service.update(safeUser.id, { password: 'new-password123' });
+      await service.update(safeUser.id, {
+        password: 'new-password123',
+        currentPassword: 'good',
+      });
 
       expect(bcrypt.hash).toHaveBeenCalledWith('new-password123', 10);
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: safeUser.id },
-        data: { passwordHash: 'hashed-password' },
+        data: {
+          passwordHash: 'hashed-password',
+          tokensValidAfter: expect.any(Date) as Date,
+        },
         select: expect.any(Object),
       });
     });
@@ -226,6 +277,28 @@ describe('UsersService', () => {
       await expect(service.remove('missing-id')).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    it('refuses while the user runs a campaign that is not completed', async () => {
+      prisma.campaign.findFirst.mockResolvedValue({ id: 'campaign-1' });
+
+      await expect(service.remove(safeUser.id)).rejects.toMatchObject({
+        response: { code: 'HAS_ACTIVE_CAMPAIGNS' },
+      });
+      expect(prisma.campaign.findFirst).toHaveBeenCalledWith({
+        where: { gameMasterId: safeUser.id, status: { not: 'COMPLETED' } },
+        select: { id: true },
+      });
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses while the user runs an upcoming session', async () => {
+      prisma.session.findFirst.mockResolvedValue({ id: 'session-1' });
+
+      await expect(service.remove(safeUser.id)).rejects.toMatchObject({
+        response: { code: 'HAS_UPCOMING_SESSIONS' },
+      });
+      expect(prisma.user.delete).not.toHaveBeenCalled();
     });
   });
 });

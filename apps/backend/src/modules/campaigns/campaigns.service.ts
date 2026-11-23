@@ -199,7 +199,7 @@ export class CampaignsService {
   async remove(id: string, userId: string) {
     await this.assertIsGameMaster(id, userId);
 
-    // Pas de cascade en base (hors questions) : on nettoie les dépendances avant la campagne.
+    // Doublonne les cascades du schéma, gardé explicite : on nettoie les dépendances avant la campagne.
     // Les sessions peuvent exister sans campagne : elles sont seulement détachées.
     const [, , , , deleted] = await this.prisma.$transaction([
       this.prisma.campaignApplication.deleteMany({ where: { campaignId: id } }),
