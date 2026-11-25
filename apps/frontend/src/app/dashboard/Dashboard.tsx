@@ -1,14 +1,31 @@
 "use client";
 
-import { Check, ChevronRight, Crown, Dices, MapPin, Users } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronRight,
+  Crown,
+  Dices,
+  MapPin,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import { sessionApi, userApi, type ParticipationResponse } from "@/api";
+import {
+  campaignApi,
+  sessionApi,
+  userApi,
+  type ApplicationDecision,
+  type ParticipationResponse,
+  type ReceivedApplication,
+} from "@/api";
+import ApplicationDecisionModal from "@/components/ApplicationDecisionModal";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import CampaignCard from "@/components/CampaignCard";
 import SessionBadges from "@/components/SessionBadges";
 import SessionCard from "@/components/SessionCard";
+import { getDecisionErrorMessage } from "@/errors/decisionError";
 import { getParticipationErrorMessage } from "@/errors/participationError";
 import useApiResource from "@/hook/useApiResource";
 import useAuth from "@/hook/useAuth";
@@ -50,11 +67,16 @@ const fetchMySentApplications = () => userApi.getMySentApplications();
 // Candidatures envoyées affichées : toutes celles en attente d'abord, puis les
 // décisions les plus récentes, dans la limite de SENT_PREVIEW lignes
 const SENT_PREVIEW = 5;
-const pickSentApplications = (applications: SentApplication[]) =>
-  [
+const pickSentApplications = (
+  applications: SentApplication[],
+  showAll: boolean,
+) => {
+  const ordered = [
     ...applications.filter((application) => application.status === "PENDING"),
     ...applications.filter((application) => application.status !== "PENDING"),
-  ].slice(0, SENT_PREVIEW);
+  ];
+  return showAll ? ordered : ordered.slice(0, SENT_PREVIEW);
+};
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -63,6 +85,8 @@ export default function Dashboard() {
   const campaigns = useApiResource(null, fetchMyCampaigns);
   const applications = useApiResource(null, fetchMyApplications);
   const sentApplications = useApiResource(null, fetchMySentApplications);
+  // Au-delà de SENT_PREVIEW lignes, le reste se déplie sur place
+  const [showAllSent, setShowAllSent] = useState(false);
 
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [respondError, setRespondError] = useState<string | null>(null);
@@ -75,9 +99,16 @@ export default function Dashboard() {
   const [announcement, setAnnouncement] = useState("");
   const [focusId, setFocusId] = useState<string | null>(null);
 
+  // Candidatures reçues décidées depuis le tableau de bord (décision définitive)
+  const [decisions, setDecisions] = useState<Decision[]>([]);
+  const decidedIds = decisions.map((decision) => decision.application.id);
+  const [pendingDecision, setPendingDecision] = useState<Decision | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [isDeciding, setIsDeciding] = useState(false);
+
   useEffect(() => {
-    if (focusId) document.getElementById(answerElementId(focusId))?.focus();
-  }, [focusId, answers]);
+    if (focusId) document.getElementById(focusId)?.focus();
+  }, [focusId, answers, decisions]);
 
   const respond = async (
     session: SessionSummary,
@@ -92,7 +123,7 @@ export default function Dashboard() {
         { session, status },
       ]);
       setAnnouncement(getAnswerMessage({ session, status }));
-      setFocusId(session.id);
+      setFocusId(answerElementId(session.id));
       invitations.reload();
       upcoming.reload();
     } catch (error) {
@@ -101,6 +132,40 @@ export default function Dashboard() {
       setRespondingId(null);
     }
   };
+
+  const closeDecision = () => {
+    setPendingDecision(null);
+    setDecisionError(null);
+  };
+
+  const confirmDecision = async () => {
+    if (!pendingDecision) return;
+    setDecisionError(null);
+    setIsDeciding(true);
+    try {
+      const { application, status } = pendingDecision;
+      await campaignApi.decideApplication(application.id, status);
+      setDecisions((current) => [...current, pendingDecision]);
+      setAnnouncement(getDecisionMessage(pendingDecision));
+      setFocusId(decisionElementId(application.id));
+      closeDecision();
+      applications.reload();
+      // Places restantes et membres changent quand un joueur est accepté
+      if (status === "ACCEPTED") campaigns.reload();
+    } catch (error) {
+      setDecisionError(getDecisionErrorMessage(error));
+    } finally {
+      setIsDeciding(false);
+    }
+  };
+
+  const pendingApplications = applications.data?.filter(
+    (application) => !decidedIds.includes(application.id),
+  );
+  const applicationGroups = groupByCampaign(
+    pendingApplications ?? [],
+    decisions,
+  );
 
   const pendingInvitations = invitations.data?.items.filter(
     (session) => !answeredIds.includes(session.id),
@@ -117,14 +182,15 @@ export default function Dashboard() {
   const invitationCount = invitations.data
     ? invitations.data.total - answeredCount
     : 0;
-  const applicationCount = applications.data?.length ?? 0;
+  const applicationCount = pendingApplications?.length ?? 0;
   const todoCount = invitationCount + applicationCount;
   const todoLoading =
     (invitations.isLoading && !invitations.data) ||
     (applications.isLoading && !applications.data);
   const todoError = !!invitations.error || !!applications.error;
   // Le bloc reste affiché tant qu'une confirmation de réponse y figure
-  const hasTodoBlock = todoCount > 0 || todoError || answers.length > 0;
+  const hasTodoBlock =
+    todoCount > 0 || todoError || answers.length > 0 || decisions.length > 0;
 
   // Compte tout neuf : ni séance, ni campagne, ni candidature, rien à traiter.
   // On propose alors les deux chemins (jouer / mener) plutôt que des blocs vides
@@ -162,12 +228,25 @@ export default function Dashboard() {
         )}
       </header>
 
-      {nextSession && <NextSession session={nextSession} />}
+      {/* Rien en attente : la prochaine séance mène la page */}
+      {nextSession && !hasTodoBlock && <NextSession session={nextSession} />}
 
       {todoLoading ? (
         <p className="text-body text-muted">Chargement…</p>
       ) : !hasTodoBlock ? null : (
         <TodoSection count={todoCount}>
+          <ApplicationDecisionModal
+            decision={
+              pendingDecision && {
+                pseudo: pendingDecision.application.applicant.pseudo,
+                status: pendingDecision.status,
+              }
+            }
+            error={decisionError}
+            isSubmitting={isDeciding}
+            onClose={closeDecision}
+            onConfirm={confirmDecision}
+          />
           {(invitationCount > 0 || invitations.error || answers.length > 0) && (
             <TodoGroup
               title="Invitations à des séances"
@@ -197,6 +276,7 @@ export default function Dashboard() {
                       <>
                         <Button
                           content="Décliner"
+                          ariaLabel={`Décliner l'invitation à « ${session.title} »`}
                           variant="dark"
                           type="button"
                           disabled={respondingId !== null}
@@ -208,6 +288,7 @@ export default function Dashboard() {
                               ? "Enregistrement…"
                               : "Accepter"
                           }
+                          ariaLabel={`Accepter l'invitation à « ${session.title} »`}
                           variant="gold"
                           type="button"
                           disabled={respondingId !== null}
@@ -227,43 +308,32 @@ export default function Dashboard() {
           )}
 
           {(applications.error ||
-            (showApplications && applicationCount > 0)) && (
+            (showApplications && applicationGroups.length > 0)) && (
             <TodoGroup
               title="Candidatures reçues"
               count={applicationCount}
               error={applications.error}
               onRetry={applications.reload}
             >
-              {applications.data?.map((application) => (
-                <li key={application.id}>
-                  {/* La décision se prend sur la page de la campagne */}
-                  <Link
-                    href={`/campaign-opened/${application.campaign.id}`}
-                    className="group block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                  >
-                    <Card className="flex flex-wrap items-center justify-between gap-3 transition-colors group-hover:border-gold">
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="font-display text-lead font-bold wrap-anywhere text-foreground">
-                          {application.applicant.pseudo}
-                        </span>
-                        <span className="text-label text-muted">
-                          {application.campaign.name} · le{" "}
-                          {new Date(application.createdAt).toLocaleDateString(
-                            "fr-FR",
-                          )}
-                        </span>
-                      </div>
-                      <span className="flex items-center gap-1 text-label text-gold">
-                        Examiner
-                        <ChevronRight className="size-4" aria-hidden />
-                      </span>
-                    </Card>
-                  </Link>
-                </li>
+              {applicationGroups.map((group) => (
+                <ApplicationGroup
+                  key={group.campaign.id}
+                  group={group}
+                  disabled={isDeciding}
+                  onDecide={(application, status) => {
+                    setDecisionError(null);
+                    setPendingDecision({ application, status });
+                  }}
+                />
               ))}
             </TodoGroup>
           )}
         </TodoSection>
+      )}
+
+      {/* Des décisions attendent : elles passent devant, la séance tient en une ligne */}
+      {nextSession && hasTodoBlock && (
+        <NextSession session={nextSession} compact />
       )}
 
       {isNewUser ? (
@@ -314,10 +384,24 @@ export default function Dashboard() {
               resource={sentApplications}
               items={
                 sentApplications.data &&
-                pickSentApplications(sentApplications.data)
+                pickSentApplications(sentApplications.data, showAllSent)
               }
               total={sentApplications.data?.length}
               empty=""
+              footer={
+                (sentApplications.data?.length ?? 0) > SENT_PREVIEW && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSent((shown) => !shown)}
+                    aria-expanded={showAllSent}
+                    className="self-start rounded-sm text-body text-gold underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-gold max-sm:min-h-11"
+                  >
+                    {showAllSent
+                      ? "Afficher moins"
+                      : `Afficher ${otherCount(sentApplications.data?.length ?? 0)}`}
+                  </button>
+                )
+              }
             >
               {(application) => (
                 <li key={application.id}>
@@ -345,6 +429,12 @@ export default function Dashboard() {
                   badges={[
                     CAMPAIGN_ROLE_LABELS[campaign.myRole],
                     CAMPAIGN_STATUS_LABELS[campaign.status],
+                    ...pendingBadge(
+                      pendingApplications?.filter(
+                        (application) =>
+                          application.campaign.id === campaign.id,
+                      ).length ?? 0,
+                    ),
                   ]}
                   showGameMaster={campaign.myRole !== "GAME_MASTER"}
                 />
@@ -367,6 +457,8 @@ type TSection<T> = {
   empty: string;
   // Prochaine étape proposée quand le bloc est vide
   emptyAction?: { label: string; href: string };
+  // Affiché sous la liste (ex. « Afficher les autres »)
+  footer?: React.ReactNode;
   children: (item: T) => React.ReactNode;
 };
 
@@ -378,6 +470,7 @@ function Section<T>({
   total = items?.length ?? 0,
   empty,
   emptyAction,
+  footer,
   children,
 }: TSection<T>) {
   const id = useId();
@@ -422,6 +515,7 @@ function Section<T>({
           {(href ? items.slice(0, PREVIEW) : items).map(children)}
         </ul>
       )}
+      {!!items?.length && footer}
     </section>
   );
 }
@@ -500,7 +594,14 @@ function LoadError({ onRetry }: { onRetry: () => void }) {
 }
 
 // Bloc mis en avant : la prochaine séance, avec sa date en grand
-function NextSession({ session }: { session: SessionSummary }) {
+function NextSession({
+  session,
+  compact = false,
+}: {
+  session: SessionSummary;
+  // Version une ligne, quand le bloc « À traiter » passe devant
+  compact?: boolean;
+}) {
   const headingId = useId();
   const titleId = useId();
   const start = new Date(session.startsAt);
@@ -509,6 +610,41 @@ function NextSession({ session }: { session: SessionSummary }) {
     day: start.getDate(),
     month: start.toLocaleDateString("fr-FR", { month: "short" }),
   };
+
+  if (compact) {
+    return (
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId} className="sr-only">
+          Prochaine séance
+        </h2>
+        <Link
+          href={`/sessions/${session.id}`}
+          className="group flex items-center gap-4 rounded-sm border border-border-strong bg-surface-raised px-[18px] py-3 outline-none transition-colors hover:border-gold focus-visible:ring-2 focus-visible:ring-gold"
+        >
+          <CalendarDays className="size-5 shrink-0 text-gold" aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="text-label tracking-wider text-muted uppercase">
+              Prochaine séance
+            </span>
+            <span className="font-display text-body font-bold text-foreground">
+              {formatDayLabel(start)} ·{" "}
+              {formatTimeRange(session.startsAt, session.endsAt)}
+            </span>
+            <span className="min-w-0 font-display text-body font-bold text-gold wrap-anywhere">
+              {session.title}
+            </span>
+            <span className="text-body text-muted">
+              {session.location.name} · {session.location.city}
+            </span>
+          </span>
+          <ChevronRight
+            className="size-5 shrink-0 text-muted transition-colors group-hover:text-gold"
+            aria-hidden
+          />
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -731,3 +867,169 @@ function GettingStarted() {
     </section>
   );
 }
+
+type Decision = {
+  application: ReceivedApplication;
+  status: ApplicationDecision;
+};
+
+type ApplicationGroupData = {
+  campaign: ReceivedApplication["campaign"];
+  pending: ReceivedApplication[];
+  decided: Decision[];
+};
+
+const decisionElementId = (applicationId: string) =>
+  `decision-${applicationId}`;
+
+const getDecisionMessage = ({ application, status }: Decision): string =>
+  status === "ACCEPTED"
+    ? `${application.applicant.pseudo} rejoint « ${application.campaign.name} ».`
+    : `Candidature de ${application.applicant.pseudo} refusée.`;
+
+// Nombre de candidatures en attente, en badge sur la carte de campagne du MJ
+const pendingBadge = (count: number): string[] =>
+  count > 0 ? [`${count} candidature${count > 1 ? "s" : ""}`] : [];
+
+// Regroupe les candidatures par campagne, dans l'ordre de première apparition
+function groupByCampaign(
+  pending: ReceivedApplication[],
+  decided: Decision[],
+): ApplicationGroupData[] {
+  const groups = new Map<string, ApplicationGroupData>();
+  const groupFor = (campaign: ReceivedApplication["campaign"]) => {
+    let group = groups.get(campaign.id);
+    if (!group) {
+      group = { campaign, pending: [], decided: [] };
+      groups.set(campaign.id, group);
+    }
+    return group;
+  };
+  decided.forEach((decision) =>
+    groupFor(decision.application.campaign).decided.push(decision),
+  );
+  pending.forEach((application) =>
+    groupFor(application.campaign).pending.push(application),
+  );
+  return [...groups.values()];
+}
+
+// Candidatures reçues pour une campagne : décision possible sans quitter la page
+function ApplicationGroup({
+  group,
+  disabled,
+  onDecide,
+}: {
+  group: ApplicationGroupData;
+  disabled: boolean;
+  onDecide: (
+    application: ReceivedApplication,
+    status: ApplicationDecision,
+  ) => void;
+}) {
+  const titleId = useId();
+  const count = group.pending.length;
+
+  return (
+    <li className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h4
+          id={titleId}
+          className="font-display text-body font-bold wrap-anywhere text-foreground"
+        >
+          {group.campaign.name}
+          {count > 0 && (
+            <span className="font-body font-normal text-muted">
+              {" "}
+              · {count} en attente
+            </span>
+          )}
+        </h4>
+        <Link
+          href={`/campaign-opened/${group.campaign.id}`}
+          aria-describedby={titleId}
+          className="flex items-center gap-1 rounded-sm text-label text-gold underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-gold"
+        >
+          Voir la campagne
+          <ChevronRight className="size-4" aria-hidden />
+        </Link>
+      </div>
+
+      <ul className="flex flex-col divide-y divide-border rounded-sm border border-border bg-surface">
+        {group.decided.map((decision) => (
+          <li
+            key={decision.application.id}
+            id={decisionElementId(decision.application.id)}
+            tabIndex={-1}
+            className="flex items-center gap-2 px-[18px] py-3 text-body text-foreground outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-inset"
+          >
+            <Check
+              className={`size-4 shrink-0 ${decision.status === "ACCEPTED" ? "text-success" : "text-muted"}`}
+              aria-hidden
+            />
+            {getDecisionMessage(decision)}
+          </li>
+        ))}
+        {group.pending.map((application) => {
+          const pseudo = application.applicant.pseudo;
+          return (
+            <li key={application.id} className="flex flex-col gap-3 p-[18px]">
+              <div className="flex items-center gap-3">
+                <span
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-gold font-display text-label font-bold text-gold"
+                  aria-hidden
+                >
+                  {pseudo.charAt(0).toUpperCase()}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-display text-lead font-bold wrap-anywhere text-foreground">
+                    {pseudo}
+                  </span>
+                  <span className="text-label text-muted">
+                    Le{" "}
+                    {new Date(application.createdAt).toLocaleDateString(
+                      "fr-FR",
+                    )}
+                  </span>
+                </div>
+              </div>
+              {application.message ? (
+                <p className="line-clamp-2 text-body whitespace-pre-line text-foreground/85">
+                  {application.message}
+                </p>
+              ) : (
+                <p className="text-body text-muted">Pas de message.</p>
+              )}
+              <div className="flex flex-wrap justify-end gap-3">
+                <Button
+                  content="Refuser"
+                  ariaLabel={`Refuser la candidature de ${pseudo}`}
+                  variant="dark"
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onDecide(application, "REJECTED")}
+                />
+                <Button
+                  content="Accepter"
+                  ariaLabel={`Accepter la candidature de ${pseudo}`}
+                  variant="gold"
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onDecide(application, "ACCEPTED")}
+                />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </li>
+  );
+}
+
+// « l'autre candidature » / « les 3 autres candidatures »
+const otherCount = (total: number): string => {
+  const others = total - SENT_PREVIEW;
+  return others === 1
+    ? "l'autre candidature"
+    : `les ${others} autres candidatures`;
+};

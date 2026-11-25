@@ -1,5 +1,6 @@
 "use client";
 
+import MobileTabBar from "@/components/MobileTabBar";
 import PrivateHeader from "@/components/PrivateHeader";
 import PublicHeader from "@/components/PublicHeader";
 import Sidebar from "@/components/Sidebar";
@@ -53,11 +54,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div
           id="contenu"
           tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col outline-none"
+          // Sur téléphone, réserve la place de la barre du bas
+          className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] outline-none md:pb-0"
         >
           {children}
         </div>
       </div>
+      <MobileTabBar />
     </>
   );
 }

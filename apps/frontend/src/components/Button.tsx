@@ -8,6 +8,8 @@ type TButton = {
   disabled?: boolean;
   // Rend un lien stylé comme un bouton (évite un <button> dans un <a>)
   href?: string;
+  // Nom accessible quand le libellé seul est ambigu (ex. plusieurs « Accepter »)
+  ariaLabel?: string;
 };
 
 export default function Button({
@@ -17,6 +19,7 @@ export default function Button({
   type,
   disabled,
   href,
+  ariaLabel,
 }: TButton) {
   const colorVariants = {
     gold: "border border-gold bg-gold text-background not-disabled:hover:bg-gold/85",
@@ -27,7 +30,12 @@ export default function Button({
 
   if (href) {
     return (
-      <Link href={href} className={className} onClick={onClick}>
+      <Link
+        href={href}
+        className={className}
+        onClick={onClick}
+        aria-label={ariaLabel}
+      >
         {content}
       </Link>
     );
@@ -39,6 +47,7 @@ export default function Button({
       onClick={onClick}
       type={type}
       disabled={disabled}
+      aria-label={ariaLabel}
     >
       {content}
     </button>

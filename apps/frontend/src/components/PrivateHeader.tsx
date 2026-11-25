@@ -1,6 +1,8 @@
 "use client";
 
+import { Search, X } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
 import SearchBar from "@/components/SearchBar";
@@ -8,6 +10,13 @@ import useAuth from "@/hook/useAuth";
 
 export default function PrivateHeader() {
   const { user } = useAuth();
+  // Sur téléphone, la recherche est repliée derrière une icône
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.querySelector("input")?.focus();
+  }, [searchOpen]);
 
   return (
     <header className="border-b border-border bg-surface">
@@ -19,10 +28,34 @@ export default function PrivateHeader() {
           Rollin&apos; Paris
         </Link>
 
-        {/* Sur mobile, la recherche passe sur sa propre ligne */}
-        <SearchBar className="order-last w-full sm:order-0 sm:max-w-md sm:flex-1" />
+        {/* Sur mobile, la recherche passe sur sa propre ligne, une fois ouverte */}
+        <div
+          ref={searchRef}
+          id="recherche"
+          className={`order-last w-full sm:order-0 sm:block sm:max-w-md sm:flex-1 ${
+            searchOpen ? "" : "hidden"
+          }`}
+        >
+          <SearchBar />
+        </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen((open) => !open)}
+            aria-expanded={searchOpen}
+            aria-controls="recherche"
+            aria-label={
+              searchOpen ? "Fermer la recherche" : "Rechercher une campagne"
+            }
+            className="flex size-11 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:text-gold sm:hidden"
+          >
+            {searchOpen ? (
+              <X className="size-5" aria-hidden />
+            ) : (
+              <Search className="size-5" aria-hidden />
+            )}
+          </button>
           {user && (
             <Link
               href="/profile"

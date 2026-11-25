@@ -31,9 +31,10 @@ export default function Sidebar() {
     pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <aside className="flex w-full shrink-0 flex-col border-b border-border bg-surface md:w-60 md:border-r md:border-b-0">
+    // Sur téléphone, la barre du bas (MobileTabBar) remplace la barre latérale
+    <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-surface md:flex">
       <nav aria-label="Navigation principale" className="flex-1 p-3">
-        <ul className="flex flex-wrap gap-1 md:flex-col">
+        <ul className="flex flex-col gap-1">
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active = isActive(href);
             return (

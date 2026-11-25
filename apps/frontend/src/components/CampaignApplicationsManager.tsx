@@ -8,18 +8,10 @@ import {
 } from "@/api";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
-import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
+import ApplicationDecisionModal from "@/components/ApplicationDecisionModal";
 import { getDecisionErrorMessage } from "@/errors/decisionError";
 import useApiResource from "@/hook/useApiResource";
 import { APPLICATION_STATUS_BADGES } from "@/utils/campaignLabels";
-
-const DECISION_LABELS: Record<
-  ApplicationDecision,
-  { title: string; verb: string }
-> = {
-  ACCEPTED: { title: "Accepter la candidature", verb: "accepter" },
-  REJECTED: { title: "Refuser la candidature", verb: "refuser" },
-};
 
 // Vue MJ : liste des candidatures d'une campagne et décision
 export default function CampaignApplicationsManager({
@@ -79,7 +71,6 @@ export default function CampaignApplicationsManager({
   };
 
   const applications = (data ?? []).map((app) => decided[app.id] ?? app);
-  const pseudo = pending?.application.applicant.pseudo ?? "";
 
   return (
     <section className="flex flex-col gap-3">
@@ -159,40 +150,18 @@ export default function CampaignApplicationsManager({
         </ul>
       )}
 
-      <Modal
-        open={pending !== null}
+      <ApplicationDecisionModal
+        decision={
+          pending && {
+            pseudo: pending.application.applicant.pseudo,
+            status: pending.status,
+          }
+        }
+        error={decisionError}
+        isSubmitting={isSubmitting}
         onClose={close}
-        title={pending ? DECISION_LABELS[pending.status].title : ""}
-        subtitle={pseudo}
-      >
-        <ModalBody>
-          <p className="text-body">
-            Voulez-vous vraiment{" "}
-            {pending && DECISION_LABELS[pending.status].verb} la candidature de{" "}
-            {pseudo} ? Cette décision est définitive.
-          </p>
-          {decisionError && (
-            <p role="alert" className="text-center text-label text-error">
-              {decisionError}
-            </p>
-          )}
-        </ModalBody>
-        <ModalFooter>
-          <Button
-            content="Annuler"
-            variant="dark"
-            type="button"
-            onClick={close}
-          />
-          <Button
-            content={isSubmitting ? "Enregistrement…" : "Confirmer"}
-            variant="gold"
-            type="button"
-            onClick={confirm}
-            disabled={isSubmitting}
-          />
-        </ModalFooter>
-      </Modal>
+        onConfirm={confirm}
+      />
     </section>
   );
 }

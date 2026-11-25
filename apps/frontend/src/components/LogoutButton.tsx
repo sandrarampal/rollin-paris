@@ -4,7 +4,12 @@ import { LogOut } from "lucide-react";
 import { useState } from "react";
 import useAuth from "@/hook/useAuth";
 
-export default function LogoutButton() {
+type TLogoutButton = {
+  // "icon" dans la barre latérale, "full" (icône + libellé) dans le profil
+  variant?: "icon" | "full";
+};
+
+export default function LogoutButton({ variant = "icon" }: TLogoutButton) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const { logout } = useAuth();
@@ -13,6 +18,20 @@ export default function LogoutButton() {
     setIsLoggingOut(true);
     await logout();
   };
+
+  if (variant === "full") {
+    return (
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={isLoggingOut}
+        className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 text-lead text-foreground transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <LogOut className="size-4 shrink-0 text-gold" aria-hidden />
+        {isLoggingOut ? "Déconnexion…" : "Se déconnecter"}
+      </button>
+    );
+  }
 
   return (
     <button
