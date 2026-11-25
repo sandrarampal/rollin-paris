@@ -23,7 +23,7 @@ export default function Button({
     dark: "bg-background border border-gold text-gold not-disabled:hover:bg-gold/10",
   };
 
-  const className = `${colorVariants[variant]} cursor-pointer whitespace-nowrap px-3 py-1 rounded-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50`;
+  const className = `${colorVariants[variant]} inline-flex cursor-pointer items-center justify-center whitespace-nowrap px-3 py-1 rounded-sm max-sm:min-h-11 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50`;
 
   if (href) {
     return (

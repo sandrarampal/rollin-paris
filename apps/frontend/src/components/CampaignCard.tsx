@@ -1,5 +1,6 @@
 import { ChevronRight, Crown } from "lucide-react";
 import Link from "next/link";
+import { useId } from "react";
 import type { Campaign } from "@/api";
 import Card from "@/components/Card";
 import Tag from "@/components/Tag";
@@ -10,18 +11,27 @@ type TCampaignCard = {
   href: string;
   // Badges affichés à côté du système de jeu (rôle, statut…)
   badges?: string[];
+  // Inutile de rappeler le MJ à l'utilisateur quand c'est lui
+  showGameMaster?: boolean;
+  // h2 quand la carte est directement sous le titre de la page
+  titleAs?: "h2" | "h3";
 };
 
 export default function CampaignCard({
   campaign,
   href,
   badges = [],
+  showGameMaster = true,
+  titleAs: Title = "h3",
 }: TCampaignCard) {
+  const titleId = useId();
   const details = getCampaignDetails(campaign);
 
   return (
     <Link
       href={href}
+      // Le nom du lien est le titre, pas l'enchaînement badges + détails
+      aria-labelledby={titleId}
       className="group block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-gold"
     >
       <Card
@@ -39,11 +49,14 @@ export default function CampaignCard({
             </div>
           )}
 
-          <h2 className="font-display text-lead font-bold text-foreground transition-colors group-hover:text-gold">
+          <Title
+            id={titleId}
+            className="font-display text-lead font-bold text-foreground transition-colors group-hover:text-gold"
+          >
             {campaign.name}
-          </h2>
+          </Title>
 
-          {campaign.gameMaster && (
+          {showGameMaster && campaign.gameMaster && (
             <p className="flex items-center gap-1.5 text-label text-muted">
               <Crown className="size-3.5 shrink-0" aria-hidden />
               MJ : {campaign.gameMaster.pseudo}

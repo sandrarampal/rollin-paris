@@ -177,7 +177,7 @@ function CampaignSection({
 }: TCampaignSection) {
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="flex items-baseline gap-2 border-b border-border pb-2 font-display text-lead font-bold text-gold">
+      <h2 className="flex items-baseline gap-2 border-b border-border pb-2 font-display text-lead font-bold text-foreground">
         {title}
         <span className="text-label font-normal text-muted">
           ({campaigns.length})

@@ -21,7 +21,7 @@ export default function LogoutButton() {
       disabled={isLoggingOut}
       aria-label={isLoggingOut ? "Déconnexion…" : "Se déconnecter"}
       title="Se déconnecter"
-      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex size-11 shrink-0 cursor-pointer md:size-8 items-center justify-center rounded-sm text-muted transition-colors hover:text-gold disabled:cursor-not-allowed disabled:opacity-50"
     >
       <LogOut className="size-4" aria-hidden />
     </button>

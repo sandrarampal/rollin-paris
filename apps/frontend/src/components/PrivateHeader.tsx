@@ -3,7 +3,6 @@
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import Button from "@/components/Button";
-import NotificationsButton from "@/components/NotificationsButton";
 import SearchBar from "@/components/SearchBar";
 import useAuth from "@/hook/useAuth";
 
@@ -24,13 +23,12 @@ export default function PrivateHeader() {
         <SearchBar className="order-last w-full sm:order-0 sm:max-w-md sm:flex-1" />
 
         <div className="flex items-center gap-2">
-          <NotificationsButton />
           {user && (
             <Link
               href="/profile"
               aria-label="Mon profil"
               title={user.pseudo}
-              className="rounded-full transition-opacity hover:opacity-80"
+              className="rounded-full transition-opacity hover:opacity-80 max-sm:p-1.5"
             >
               <Avatar user={user} className="size-8 text-label" />
             </Link>

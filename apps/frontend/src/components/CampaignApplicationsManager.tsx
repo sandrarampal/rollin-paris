@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   campaignApi,
   type ApplicationDecision,
-  type CampaignApplication,
   type CampaignApplicationWithApplicant,
 } from "@/api";
 import Button from "@/components/Button";
@@ -12,15 +11,7 @@ import Card from "@/components/Card";
 import Modal, { ModalBody, ModalFooter } from "@/components/Modal";
 import { getDecisionErrorMessage } from "@/errors/decisionError";
 import useApiResource from "@/hook/useApiResource";
-
-const STATUS_BADGES: Record<
-  CampaignApplication["status"],
-  { label: string; className: string }
-> = {
-  PENDING: { label: "En attente", className: "border-gold text-gold" },
-  ACCEPTED: { label: "Acceptée", className: "border-success text-success" },
-  REJECTED: { label: "Refusée", className: "border-error text-error" },
-};
+import { APPLICATION_STATUS_BADGES } from "@/utils/campaignLabels";
 
 const DECISION_LABELS: Record<
   ApplicationDecision,
@@ -109,7 +100,7 @@ export default function CampaignApplicationsManager({
       ) : (
         <ul className="flex flex-col gap-3">
           {applications.map((application) => {
-            const badge = STATUS_BADGES[application.status];
+            const badge = APPLICATION_STATUS_BADGES[application.status];
             const name = application.applicant.pseudo;
             return (
               <li key={application.id}>

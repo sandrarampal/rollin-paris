@@ -142,14 +142,14 @@ export default function SessionList() {
               >
                 <h2
                   id={`day-${day.key}`}
-                  className="border-b border-border pb-2 font-display text-lead font-bold text-gold"
+                  className="border-b border-border pb-2 font-display text-lead font-bold text-foreground"
                 >
                   {formatDayLabel(day.date)}
                 </h2>
                 <ul className="flex flex-col gap-4">
                   {day.items.map((session) => (
                     <li key={session.id}>
-                      <SessionCard session={session} />
+                      <SessionCard session={session} showDate={false} />
                     </li>
                   ))}
                 </ul>

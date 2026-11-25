@@ -87,6 +87,7 @@ export default function CampaignOpenedList() {
             {openedCampaigns.map((campaign) => (
               <li key={campaign.id}>
                 <CampaignCard
+                  titleAs="h2"
                   campaign={campaign}
                   href={`/campaign-opened/${campaign.id}`}
                 />

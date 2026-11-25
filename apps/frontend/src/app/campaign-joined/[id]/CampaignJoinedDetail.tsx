@@ -134,7 +134,7 @@ function MemberView({
       />
 
       <section className="flex flex-col gap-4">
-        <h2 className="border-b border-border pb-2 font-display text-lead font-bold text-gold">
+        <h2 className="border-b border-border pb-2 font-display text-lead font-bold text-foreground">
           Prochaines séances
           {!!sessions.data?.total && (
             <span className="text-muted"> ({sessions.data.total})</span>

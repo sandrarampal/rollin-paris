@@ -60,6 +60,14 @@ p {
   text-wrap: pretty;
 }
 
+/* Un seul style de focus clavier pour tout ce qui n'en définit pas */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+}
+
 ::selection {
   background: rgb(214 180 92 / 0.35);
   color: var(--color-foreground);
