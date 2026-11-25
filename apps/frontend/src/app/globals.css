@@ -2,22 +2,22 @@
 
 @theme {
   /* Couleurs — surfaces */
-  --color-background: #0b0a07;
-  --color-surface: #1a1710;
-  --color-surface-raised: #2a2318;
+  --color-background: #0d0b08;
+  --color-surface: #1b1812;
+  --color-surface-raised: #29241b;
 
   /* Couleurs — texte */
-  --color-foreground: #e8dcc8;
-  --color-muted: #8a7d68;
+  --color-foreground: #efe5d3;
+  --color-muted: #ab9d85;
 
   /* Couleurs — marque / accents */
-  --color-gold: #c9a84c;
-  --color-success: #4a7c6f;
-  --color-error: #d93a3a;
+  --color-gold: #d6b45c;
+  --color-success: #74b39c;
+  --color-error: #ee6a5d;
 
   /* Bordures (or translucide) */
-  --color-border: rgb(201 168 76 / 0.15);
-  --color-border-strong: rgb(201 168 76 / 0.2);
+  --color-border: rgb(214 180 92 / 0.22);
+  --color-border-strong: rgb(214 180 92 / 0.4);
 
   /* Typographie — familles */
   --font-display: var(--font-cinzel), serif;
