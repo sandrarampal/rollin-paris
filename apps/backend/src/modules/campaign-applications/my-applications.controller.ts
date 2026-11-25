@@ -16,4 +16,10 @@ export class MyApplicationsController {
   findAll(@CurrentUser('sub') userId: string) {
     return this.campaignApplicationsService.findPendingForGameMaster(userId);
   }
+
+  // Candidatures envoyées par l'utilisateur, avec leur statut
+  @Get('sent')
+  findSent(@CurrentUser('sub') userId: string) {
+    return this.campaignApplicationsService.findSentByApplicant(userId);
+  }
 }
