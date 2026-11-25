@@ -19,11 +19,11 @@ export default function Button({
   href,
 }: TButton) {
   const colorVariants = {
-    gold: "bg-gold text-background",
-    dark: "bg-background border border-gold text-gold",
+    gold: "border border-gold bg-gold text-background not-disabled:hover:bg-gold/85",
+    dark: "bg-background border border-gold text-gold not-disabled:hover:bg-gold/10",
   };
 
-  const className = `${colorVariants[variant]} cursor-pointer px-3 py-1 rounded-sm disabled:cursor-not-allowed disabled:opacity-50`;
+  const className = `${colorVariants[variant]} cursor-pointer whitespace-nowrap px-3 py-1 rounded-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50`;
 
   if (href) {
     return (
