@@ -32,3 +32,6 @@ coverage/
 .agents/
 skills-lock.json
 .claude
+.impeccable
+
+PRODUCT.md
