@@ -50,6 +50,22 @@ export class CampaignApplicationsService {
     });
   }
 
+  // Candidatures envoyées par l'utilisateur, tous statuts, les plus récentes
+  // d'abord : le joueur suit ainsi où en sont ses demandes
+  findSentByApplicant(applicantId: string) {
+    return this.prisma.campaignApplication.findMany({
+      where: { applicantId },
+      select: {
+        id: true,
+        status: true,
+        message: true,
+        createdAt: true,
+        campaign: { select: { id: true, name: true, status: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   // Candidatures en attente sur toutes les campagnes menées par l'utilisateur
   findPendingForGameMaster(gameMasterId: string) {
     return this.prisma.campaignApplication.findMany({

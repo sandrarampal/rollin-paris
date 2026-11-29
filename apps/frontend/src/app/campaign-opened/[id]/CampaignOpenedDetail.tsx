@@ -44,7 +44,7 @@ export default function CampaignOpenedDetail({ id }: { id: string }) {
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-8 md:py-10">
       <div className="flex items-center justify-between gap-3">
-        <BackLink href="/campaign-opened" label="Campagnes ouvertes" />
+        <BackLink href="/campaign-opened" label="Annonces" />
         {isGameMaster && (
           <div className="flex gap-3">
             <Button

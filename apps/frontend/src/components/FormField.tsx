@@ -43,7 +43,7 @@ export default function FormField({
         </label>
       )}
       <div
-        className={`flex min-h-11 items-center rounded-sm border bg-background/50 transition-colors focus-within:border-gold has-disabled:cursor-not-allowed has-disabled:opacity-50 ${
+        className={`flex min-h-11 items-center rounded-sm border bg-background/50 transition-colors focus-within:border-gold focus-within:ring-1 focus-within:ring-gold has-disabled:cursor-not-allowed has-disabled:opacity-50 ${
           error ? "border-error" : "border-border"
         } ${controlClassName}`}
       >

@@ -4,7 +4,10 @@ import { CampaignApplicationsService } from './campaign-applications.service';
 
 describe('MyApplicationsController', () => {
   let controller: MyApplicationsController;
-  const campaignApplicationsService = { findPendingForGameMaster: jest.fn() };
+  const campaignApplicationsService = {
+    findPendingForGameMaster: jest.fn(),
+    findSentByApplicant: jest.fn(),
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -29,6 +32,18 @@ describe('MyApplicationsController', () => {
     await expect(controller.findAll('user-1')).resolves.toBe(applications);
     expect(
       campaignApplicationsService.findPendingForGameMaster,
+    ).toHaveBeenCalledWith('user-1');
+  });
+
+  it('lists the applications sent by the current user', async () => {
+    const applications = [{ id: 'app-2' }];
+    campaignApplicationsService.findSentByApplicant.mockResolvedValue(
+      applications,
+    );
+
+    await expect(controller.findSent('user-1')).resolves.toBe(applications);
+    expect(
+      campaignApplicationsService.findSentByApplicant,
     ).toHaveBeenCalledWith('user-1');
   });
 });

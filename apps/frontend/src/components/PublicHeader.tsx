@@ -5,7 +5,7 @@ export default function PublicHeader() {
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="font-display text-h1 font-bold text-gold">
+        <Link href="/" className="font-display text-lead font-bold whitespace-nowrap text-gold sm:text-h1">
           Rollin&apos; Paris
         </Link>
 

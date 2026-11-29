@@ -46,7 +46,7 @@ export default function ProfileInfoForm({ user }: { user: User }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <h2 className="font-display text-lead font-bold text-gold">
+      <h2 className="font-display text-lead font-bold text-foreground">
         Informations
       </h2>
       <Input

@@ -50,7 +50,7 @@ export default function CampaignRoster({
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="border-b border-border pb-2 font-display text-lead font-bold text-gold">
+      <h2 className="border-b border-border pb-2 font-display text-lead font-bold text-foreground">
         Joueurs et personnages
         {players.length > 0 && (
           <span className="text-muted"> ({players.length})</span>

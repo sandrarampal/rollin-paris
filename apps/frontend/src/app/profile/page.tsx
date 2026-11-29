@@ -1,8 +1,11 @@
 "use client";
 
+import { ChevronRight, Dices } from "lucide-react";
+import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import Card from "@/components/Card";
 import DeleteAccountButton from "@/components/DeleteAccountButton";
+import LogoutButton from "@/components/LogoutButton";
 import PasswordForm from "@/components/PasswordForm";
 import ProfileInfoForm from "@/components/ProfileInfoForm";
 import useAuth from "@/hook/useAuth";
@@ -35,6 +38,35 @@ export default function ProfilePage() {
       <Card>
         <PasswordForm email={user.email} />
       </Card>
+
+      {/* Sur téléphone, la barre du bas n'a que cinq onglets : on retrouve ici
+          les systèmes de jeu et la déconnexion de la barre latérale */}
+      <section
+        aria-labelledby="raccourcis"
+        className="flex flex-col gap-3 md:hidden"
+      >
+        <h2
+          id="raccourcis"
+          className="font-display text-lead font-bold text-foreground"
+        >
+          Raccourcis
+        </h2>
+        <ul className="flex flex-col divide-y divide-border rounded-sm border border-border bg-surface">
+          <li>
+            <Link
+              href="/game-systems"
+              className="flex min-h-11 items-center gap-3 px-4 text-lead text-foreground transition-colors hover:text-gold"
+            >
+              <Dices className="size-4 shrink-0 text-gold" aria-hidden />
+              <span className="flex-1">Systèmes de jeu</span>
+              <ChevronRight className="size-4 text-muted" aria-hidden />
+            </Link>
+          </li>
+          <li>
+            <LogoutButton variant="full" />
+          </li>
+        </ul>
+      </section>
 
       <section className="flex flex-col gap-3 border-t border-border pt-6">
         <h2 className="font-display text-lead font-bold text-error">

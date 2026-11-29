@@ -5,6 +5,7 @@ import type {
   MyCampaign,
   Paginated,
   ReceivedApplication,
+  SentApplication,
   SessionSummary,
   User,
 } from "./types";
@@ -66,4 +67,9 @@ export function getMyCampaigns(
 // Candidatures en attente sur les campagnes que l'utilisateur mène
 export function getMyApplications(): Promise<ReceivedApplication[]> {
   return apiFetch<ReceivedApplication[]>("/users/me/applications");
+}
+
+// Candidatures envoyées par l'utilisateur, tous statuts, les plus récentes d'abord
+export function getMySentApplications(): Promise<SentApplication[]> {
+  return apiFetch<SentApplication[]>("/users/me/applications/sent");
 }

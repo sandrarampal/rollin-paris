@@ -1,5 +1,5 @@
 import { Clock, type LucideIcon, Signal, Users } from "lucide-react";
-import type { Campaign, MyCampaign } from "@/api";
+import type { Campaign, CampaignApplication, MyCampaign } from "@/api";
 
 export type ExperienceLevel = NonNullable<Campaign["experienceLevel"]>;
 
@@ -73,6 +73,16 @@ export const CAMPAIGN_STATUS_LABELS: Record<Campaign["status"], string> = {
   CLOSED: "Fermée",
   PAUSED: "En pause",
   COMPLETED: "Terminée",
+};
+
+// Statut d'une candidature : libellé et couleur du badge
+export const APPLICATION_STATUS_BADGES: Record<
+  CampaignApplication["status"],
+  { label: string; className: string }
+> = {
+  PENDING: { label: "En attente", className: "border-gold text-gold" },
+  ACCEPTED: { label: "Acceptée", className: "border-success text-success" },
+  REJECTED: { label: "Refusée", className: "border-error text-error" },
 };
 
 export type CampaignRole = MyCampaign["myRole"];

@@ -27,7 +27,7 @@ export default function SessionBadges({ session }: TSessionBadges) {
         </span>
       )}
       {session.myParticipation && (
-        <span className="rounded-sm bg-surface-raised px-2 py-0.5 font-display text-tag uppercase tracking-wider text-foreground">
+        <span className="rounded-sm bg-gold/10 px-2 py-0.5 font-display text-tag uppercase tracking-wider text-foreground">
           {getParticipationLabel(session.myParticipation)}
         </span>
       )}

@@ -57,6 +57,15 @@ export interface MyCampaign extends Campaign {
   myRole: "GAME_MASTER" | "PLAYER";
 }
 
+// Candidature envoyée par l'utilisateur (GET /users/me/applications/sent)
+export interface SentApplication {
+  id: string;
+  message: string | null;
+  status: CampaignApplication["status"];
+  createdAt: string;
+  campaign: { id: string; name: string; status: Campaign["status"] };
+}
+
 // Candidature reçue par le MJ, avec sa campagne (GET /users/me/applications)
 export interface ReceivedApplication extends CampaignApplicationWithApplicant {
   campaign: { id: string; name: string };
