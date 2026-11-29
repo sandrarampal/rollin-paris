@@ -150,7 +150,7 @@ describe('UsersService', () => {
           avatarUrl: undefined,
           passwordHash: 'hashed-password',
         },
-        select: expect.any(Object),
+        select: expect.any(Object) as object,
       });
       expect(result).toEqual(safeUser);
     });
@@ -239,7 +239,7 @@ describe('UsersService', () => {
           passwordHash: 'hashed-password',
           tokensValidAfter: expect.any(Date) as Date,
         },
-        select: expect.any(Object),
+        select: expect.any(Object) as object,
       });
     });
 

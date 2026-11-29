@@ -57,7 +57,10 @@ export class TokenRevocationService implements OnModuleInit, OnModuleDestroy {
 
   // Vrai quand le token a été émis avant un changement de mot de passe, ou
   // que le compte n'existe plus : toutes les sessions ouvertes sont coupées
-  async isInvalidatedForUser(userId: string, issuedAt?: number): Promise<boolean> {
+  async isInvalidatedForUser(
+    userId: string,
+    issuedAt?: number,
+  ): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { tokensValidAfter: true },
