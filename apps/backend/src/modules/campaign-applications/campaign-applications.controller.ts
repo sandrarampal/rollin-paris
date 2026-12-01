@@ -7,13 +7,13 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { CampaignApplicationsService } from './campaign-applications.service';
 import { CreateCampaignApplicationDto } from './dto/create-campaign-application.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('campaign-applications')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('campaigns/:campaignId/applications')
 export class CampaignApplicationsController {
   constructor(

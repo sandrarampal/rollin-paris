@@ -1,5 +1,5 @@
-import { apiFetch, clearAccessToken, setAccessToken } from "./client";
-import type { AuthTokenResponse, User } from "./types";
+import { apiFetch } from "./client";
+import type { AuthResponse, User } from "./types";
 
 export interface LoginPayload {
   email: string;
@@ -13,36 +13,29 @@ export interface RegisterPayload {
   avatarUrl?: string;
 }
 
-export async function login(payload: LoginPayload): Promise<AuthTokenResponse> {
-  const response = await apiFetch<AuthTokenResponse>("/auth/login", {
+export function login(payload: LoginPayload): Promise<AuthResponse> {
+  // Le back pose le cookie de session dans la réponse
+  return apiFetch<AuthResponse>("/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  setAccessToken(response.accessToken);
-  return response;
 }
 
-export async function register(
+export function register(
   payload: RegisterPayload,
-): Promise<AuthTokenResponse> {
-  const response = await apiFetch<AuthTokenResponse>("/auth/register", {
+): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>("/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  setAccessToken(response.accessToken);
-  return response;
 }
 
 export function me(): Promise<User> {
   return apiFetch<User>("/auth/me");
 }
 
-// Révoque le token côté serveur, puis le supprime du navigateur même si
-// l'appel échoue (réseau coupé, token déjà expiré…).
-export async function logout(): Promise<void> {
-  try {
-    await apiFetch<void>("/auth/logout", { method: "POST" });
-  } finally {
-    clearAccessToken();
-  }
+// Le back révoque le token et efface le cookie (le JS ne peut pas le faire :
+// il est httpOnly)
+export function logout(): Promise<void> {
+  return apiFetch<void>("/auth/logout", { method: "POST" });
 }

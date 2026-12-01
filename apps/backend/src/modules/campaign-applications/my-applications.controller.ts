@@ -1,10 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CampaignApplicationsService } from './campaign-applications.service';
 
 @ApiTags('campaign-applications')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('users/me/applications')
 export class MyApplicationsController {
   constructor(

@@ -7,8 +7,7 @@ export interface User {
   updatedAt: string;
 }
 
-export interface AuthTokenResponse {
-  accessToken: string;
+export interface AuthResponse {
   user: User;
 }
 

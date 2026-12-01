@@ -1,5 +1,4 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-const ACCESS_TOKEN_KEY = "accessToken";
 
 // Codes métier renvoyés par le back dans le corps des erreurs (409, 404)
 export type ApiErrorCode =
@@ -39,23 +38,9 @@ export class ApiError extends Error {
   }
 }
 
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(ACCESS_TOKEN_KEY);
-}
-
-export function setAccessToken(token: string): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(ACCESS_TOKEN_KEY, token);
-}
-
-export function clearAccessToken(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(ACCESS_TOKEN_KEY);
-}
-
-// Appelé quand l'API rejette le token stocké (expiré ou révoqué), pour que
-// l'app termine la session sans que chaque page ait à gérer le 401
+// Appelé sur tout 401 (cookie absent, expiré ou révoqué), pour que l'app
+// termine la session sans que chaque page ait à le gérer. C'est le handler
+// qui distingue une session expirée d'un simple visiteur non connecté.
 let unauthorizedHandler: (() => void) | null = null;
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
@@ -82,23 +67,22 @@ export async function apiFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const token = getAccessToken();
-
   // Headers normalise un objet, une instance Headers ou un tableau de paires
   const headers = new Headers(init?.headers);
   if (init?.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
 
-  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
+  // Le JWT est dans un cookie httpOnly, illisible ici : "include" demande au
+  // navigateur de l'envoyer à l'API, qui est sur une autre origine
+  const res = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+  });
 
   if (!res.ok) {
-    // Sans token envoyé, un 401 est une erreur métier (ex. mauvais mot de
-    // passe) et non une session expirée
-    if (res.status === 401 && token) unauthorizedHandler?.();
+    if (res.status === 401) unauthorizedHandler?.();
 
     const body = await res
       .json()

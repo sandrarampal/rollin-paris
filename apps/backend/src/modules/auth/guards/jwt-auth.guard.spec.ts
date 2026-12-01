@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { TokenRevocationService } from '../token-revocation.service';
+import { ACCESS_TOKEN_COOKIE } from '../auth-cookie';
 
 describe('JwtAuthGuard', () => {
   let guard: JwtAuthGuard;
@@ -13,10 +14,15 @@ describe('JwtAuthGuard', () => {
     isInvalidatedForUser: jest.Mock;
   };
 
-  const createContext = (authorization?: string): ExecutionContext => {
-    const request: { headers: Record<string, string>; user?: unknown } = {
-      headers: authorization ? { authorization } : {},
-    };
+  const createContext = (
+    cookies: Record<string, string> = {},
+    headers: Record<string, string> = {},
+  ): ExecutionContext => {
+    const request: {
+      cookies: Record<string, string>;
+      headers: Record<string, string>;
+      user?: unknown;
+    } = { cookies, headers };
 
     return {
       getHandler: () => jest.fn(),
@@ -49,7 +55,10 @@ describe('JwtAuthGuard', () => {
     expect(jwtService.verifyAsync).not.toHaveBeenCalled();
   });
 
-  it('throws UnauthorizedException when no Bearer token is present', async () => {
+  const withToken = (token: string) =>
+    createContext({ [ACCESS_TOKEN_COOKIE]: token });
+
+  it('throws UnauthorizedException when no auth cookie is present', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     const context = createContext();
 
@@ -58,9 +67,9 @@ describe('JwtAuthGuard', () => {
     );
   });
 
-  it('throws UnauthorizedException when the authorization header is not a Bearer token', async () => {
+  it('ignores a token sent in the Authorization header', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
-    const context = createContext('Basic abc123');
+    const context = createContext({}, { authorization: 'Bearer abc123' });
 
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
@@ -70,7 +79,7 @@ describe('JwtAuthGuard', () => {
   it('throws UnauthorizedException when the token fails verification', async () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     jwtService.verifyAsync.mockRejectedValue(new Error('invalid token'));
-    const context = createContext('Bearer bad-token');
+    const context = withToken('bad-token');
 
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
@@ -81,7 +90,7 @@ describe('JwtAuthGuard', () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1' });
     tokenRevocationService.isRevoked.mockResolvedValue(true);
-    const context = createContext('Bearer revoked-token');
+    const context = withToken('revoked-token');
 
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
@@ -95,7 +104,7 @@ describe('JwtAuthGuard', () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     jwtService.verifyAsync.mockResolvedValue({ sub: 'user-1', iat: 100 });
     tokenRevocationService.isInvalidatedForUser.mockResolvedValue(true);
-    const context = createContext('Bearer old-token');
+    const context = withToken('old-token');
 
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
@@ -110,7 +119,7 @@ describe('JwtAuthGuard', () => {
     reflector.getAllAndOverride.mockReturnValue(false);
     const payload = { sub: 'user-1', email: 'test@example.com' };
     jwtService.verifyAsync.mockResolvedValue(payload);
-    const context = createContext('Bearer good-token');
+    const context = withToken('good-token');
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(jwtService.verifyAsync).toHaveBeenCalledWith('good-token');

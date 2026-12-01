@@ -11,8 +11,8 @@ const PUBLIC_ROUTES = ["/", "/login", "/signup"];
 // arrive sur l'accueil est envoyé vers son dashboard)
 const GUEST_ONLY_ROUTES = ["/", "/login", "/signup"];
 
-// Le token est dans le localStorage, invisible côté serveur : la protection
-// des pages se fait donc côté client, une fois la session restaurée.
+// Le cookie de session appartient à l'API : la protection des pages se fait
+// donc côté client, une fois la session restaurée via /auth/me.
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, sessionExpired } = useAuth();
   const pathname = usePathname();

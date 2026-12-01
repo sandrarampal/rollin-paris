@@ -15,10 +15,10 @@ import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { FindCampaignsQueryDto } from './dto/find-campaigns-query.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('campaigns')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('campaigns')
 export class CampaignsController {
   constructor(private readonly campaignsService: CampaignsService) {}
