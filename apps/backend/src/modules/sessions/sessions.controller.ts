@@ -10,7 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CreateSessionDto } from './dto/create-session.dto';
 import { FindSessionsQueryDto } from './dto/find-sessions-query.dto';
@@ -19,7 +19,7 @@ import { RespondParticipationDto } from './dto/respond-participation.dto';
 import { SessionsService } from './sessions.service';
 
 @ApiTags('sessions')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('sessions')
 export class SessionsController {
   constructor(private readonly sessionsService: SessionsService) {}

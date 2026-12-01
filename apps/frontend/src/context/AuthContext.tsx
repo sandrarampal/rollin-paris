@@ -5,16 +5,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
-import {
-  ApiError,
-  authApi,
-  clearAccessToken,
-  getAccessToken,
-  setUnauthorizedHandler,
-  type User,
-} from "@/api";
+import { ApiError, authApi, setUnauthorizedHandler, type User } from "@/api";
 import type { LoginPayload, RegisterPayload } from "@/api/auth";
 
 type TAuthContext = {
@@ -40,16 +34,25 @@ export default function AuthProvider({
   const [isLoading, setIsLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  // Nettoie la session locale sans appeler l'API (token déjà invalide)
-  const clearSession = useCallback(() => {
-    clearAccessToken();
-    setUser(null);
+  // Lu par le handler de 401, qui ne doit pas dépendre du rendu courant
+  const userRef = useRef<User | null>(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  // Ancien stockage du token, abandonné au profit d'un cookie httpOnly : on
+  // supprime celui qui traînerait encore dans le navigateur
+  useEffect(() => {
+    localStorage.removeItem("accessToken");
   }, []);
 
+  // Un 401 ne signifie une session expirée que si l'utilisateur était
+  // connecté ; sinon c'est un visiteur (ou un mauvais mot de passe au login)
   const expireSession = useCallback(() => {
-    clearSession();
+    if (!userRef.current) return;
+    setUser(null);
     setSessionExpired(true);
-  }, [clearSession]);
+  }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(expireSession);
@@ -60,8 +63,8 @@ export default function AuthProvider({
     try {
       await authApi.logout();
     } catch {
-      // L'échec de la révocation serveur ne doit pas empêcher la
-      // déconnexion côté client : le token est supprimé dans tous les cas.
+      // L'échec de la révocation serveur (réseau coupé, token déjà expiré…)
+      // ne doit pas empêcher la déconnexion côté client
     } finally {
       setUser(null);
       // Un 401 sur la révocation ne doit pas faire passer la déconnexion
@@ -70,24 +73,21 @@ export default function AuthProvider({
     }
   }, []);
 
+  // Le cookie étant illisible en JS, seul l'appel à /auth/me dit si une
+  // session existe : un 401 signifie simplement « pas connecté »
   const refreshUser = useCallback(async () => {
-    if (!getAccessToken()) {
-      setUser(null);
-      return;
-    }
-
     try {
       setUser(await authApi.me());
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        clearSession();
+        setUser(null);
       } else {
         throw error;
       }
     }
-  }, [clearSession]);
+  }, []);
 
-  // Restaure la session à partir du token stocké au chargement de l'app.
+  // Restaure la session à partir du cookie au chargement de l'app.
   // Une erreur autre que 401 (réseau, 5xx) ne dit rien de la validité du
   // token : on garde l'état « chargement » et on réessaie, plutôt que de
   // traiter l'utilisateur comme déconnecté.

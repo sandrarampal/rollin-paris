@@ -10,6 +10,7 @@ import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { TokenRevocationService } from '../token-revocation.service';
+import { ACCESS_TOKEN_COOKIE } from '../auth-cookie';
 
 // Enregistré comme APP_GUARD global dans auth.module.ts : s'exécute donc
 // sur toutes les routes de l'app.
@@ -36,7 +37,7 @@ export class JwtAuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<Request & { user?: JwtPayload }>();
-    const token = JwtAuthGuard.extractTokenFromHeader(request);
+    const token = JwtAuthGuard.extractToken(request);
 
     if (!token) {
       throw new UnauthorizedException('Missing authentication token');
@@ -67,8 +68,9 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
-  static extractTokenFromHeader(request: Request): string | undefined {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
-    return type === 'Bearer' ? token : undefined;
+  // Le token voyage uniquement dans le cookie httpOnly posé au login
+  static extractToken(request: Request): string | undefined {
+    const cookies = request.cookies as Record<string, string> | undefined;
+    return cookies?.[ACCESS_TOKEN_COOKIE];
   }
 }

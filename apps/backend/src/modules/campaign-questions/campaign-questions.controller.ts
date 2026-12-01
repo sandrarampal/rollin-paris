@@ -7,14 +7,14 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { CampaignQuestionsService } from './campaign-questions.service';
 import { CreateCampaignQuestionDto } from './dto/create-campaign-question.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 // Routes imbriquées sous une campagne, la logique reste dans CampaignQuestionsService
 @ApiTags('campaign-questions')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('campaigns/:campaignId/questions')
 export class CampaignQuestionsController {
   constructor(

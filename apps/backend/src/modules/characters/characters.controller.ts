@@ -9,14 +9,14 @@ import {
   HttpCode,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 import { CharactersService } from './characters.service';
 import { CreateCharacterDto } from './dto/create-character.dto';
 import { UpdateCharacterDto } from './dto/update-character.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('characters')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller('characters')
 export class CharactersController {
   constructor(private readonly charactersService: CharactersService) {}
