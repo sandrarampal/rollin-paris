@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import { ACCESS_TOKEN_COOKIE } from './modules/auth/auth-cookie';
 
 async function bootstrap() {
@@ -11,11 +12,10 @@ async function bootstrap() {
   // Remplit req.cookies, où le guard lit le JWT
   app.use(cookieParser());
 
-  app.enableCors({
-    origin: process.env.CORS_ORIGIN?.split(',') ?? 'http://localhost:3000',
-    // Autorise le navigateur à envoyer le cookie d'auth depuis le front
-    credentials: true,
-  });
+  // En-têtes HTTP de sécurité (nosniff, HSTS, CSP, X-Frame-Options...)
+  app.use(helmet());
+
+  // Pas de CORS : le front appelle l'API via son propre proxy (même origine)
 
   app.useGlobalPipes(
     new ValidationPipe({

@@ -2,6 +2,9 @@
   "name": "rollin-paris",
   "private": true,
   "version": "0.0.1",
+  "engines": {
+    "node": "24.x"
+  },
   "workspaces": [
     "apps/*"
   ],
@@ -11,6 +14,7 @@
     "lint": "npm run lint -w api && npm run lint -w web",
     "prisma:generate": "npm run prisma:generate -w api",
     "prisma:migrate": "npm run prisma:migrate -w api --",
+    "prisma:deploy": "npm run prisma:deploy -w api",
     "prisma:seed": "npm run prisma:seed -w api"
   },
   "devDependencies": {

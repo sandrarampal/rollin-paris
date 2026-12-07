@@ -6,6 +6,7 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request, Response } from 'express';
@@ -21,6 +22,7 @@ import type {
   AuthTokenResponse,
 } from './interfaces/auth-token-response.interface';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { LoginThrottlerGuard } from './guards/login-throttler.guard';
 import { ACCESS_TOKEN_COOKIE, accessTokenCookieOptions } from './auth-cookie';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
@@ -50,6 +52,7 @@ export class AuthController {
   }
 
   @Public()
+  @UseGuards(LoginThrottlerGuard)
   @Post('login')
   @HttpCode(200)
   async login(

@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { ACCESS_TOKEN_COOKIE, accessTokenCookieOptions } from './auth-cookie';
+import { LoginThrottlerGuard } from './guards/login-throttler.guard';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -37,7 +38,11 @@ describe('AuthController', () => {
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
       ],
-    }).compile();
+    })
+      // La limite de tentatives est testée dans login-throttler.guard.spec.ts
+      .overrideGuard(LoginThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<AuthController>(AuthController);
   });
