@@ -3,6 +3,7 @@ import { validateEnv } from './env.validation';
 describe('validateEnv', () => {
   const valid = {
     DATABASE_URL: 'postgresql://localhost/db',
+    DATABASE_URL_UNPOOLED: 'postgresql://localhost/db',
     JWT_SECRET: 'change-me',
   };
 
@@ -12,7 +13,7 @@ describe('validateEnv', () => {
 
   it('refuse une config sans DATABASE_URL ni JWT_SECRET', () => {
     expect(() => validateEnv({})).toThrow(
-      'DATABASE_URL est requis, JWT_SECRET est requis',
+      'DATABASE_URL est requis, DATABASE_URL_UNPOOLED est requis, JWT_SECRET est requis',
     );
   });
 
