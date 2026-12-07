@@ -4,7 +4,10 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Neon : URL poolée pour l'application, URL directe pour les migrations
+  // (le pooler PgBouncer ne gère pas les sessions dont Prisma Migrate a besoin)
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model User {

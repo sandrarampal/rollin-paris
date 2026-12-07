@@ -6,7 +6,7 @@ export function validateEnv(
 ): Record<string, unknown> {
   const errors: string[] = [];
 
-  for (const key of ['DATABASE_URL', 'JWT_SECRET']) {
+  for (const key of ['DATABASE_URL', 'DATABASE_URL_UNPOOLED', 'JWT_SECRET']) {
     if (typeof config[key] !== 'string' || config[key] === '') {
       errors.push(`${key} est requis`);
     }
