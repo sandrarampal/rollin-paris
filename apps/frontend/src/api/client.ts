@@ -1,4 +1,7 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+// Les appels passent par le proxy de Next.js (rewrite "/backend" dans
+// next.config.ts) : le navigateur ne parle qu'au domaine du front, le cookie
+// d'auth reste donc "même site" même si l'API est hébergée ailleurs.
+const API_URL = "/backend";
 
 // Codes métier renvoyés par le back dans le corps des erreurs (409, 404)
 export type ApiErrorCode =
@@ -73,13 +76,9 @@ export async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  // Le JWT est dans un cookie httpOnly, illisible ici : "include" demande au
-  // navigateur de l'envoyer à l'API, qui est sur une autre origine
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  // Le JWT est dans un cookie httpOnly, illisible ici : même origine grâce au
+  // proxy, le navigateur l'envoie tout seul
+  const res = await fetch(`${API_URL}${path}`, { ...init, headers });
 
   if (!res.ok) {
     if (res.status === 401) unauthorizedHandler?.();
