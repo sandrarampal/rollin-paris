@@ -30,10 +30,6 @@ const SALT_ROUNDS = 10;
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(): Promise<User[]> {
-    return this.prisma.user.findMany({ select: SAFE_SELECT });
-  }
-
   // Profil public uniquement (sans email) : la recherche est ouverte à tout connecté
   search(pseudo: string) {
     return this.prisma.user.findMany({

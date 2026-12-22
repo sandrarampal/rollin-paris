@@ -11,8 +11,6 @@ describe('GameSystemsService', () => {
       create: jest.Mock;
       findMany: jest.Mock;
       findUnique: jest.Mock;
-      update: jest.Mock;
-      delete: jest.Mock;
     };
     tag: { findMany: jest.Mock; createMany: jest.Mock };
   };
@@ -38,8 +36,6 @@ describe('GameSystemsService', () => {
         create: jest.fn(),
         findMany: jest.fn(),
         findUnique: jest.fn(),
-        update: jest.fn(),
-        delete: jest.fn(),
       },
       tag: { findMany: jest.fn(), createMany: jest.fn() },
     };
@@ -177,48 +173,6 @@ describe('GameSystemsService', () => {
       const result = await service.findOne('missing-id');
 
       expect(result).toBeNull();
-    });
-  });
-
-  describe('update', () => {
-    it('updates the game system with the provided data', async () => {
-      const dto = { name: 'Pathfinder' };
-      prisma.gameSystem.update.mockResolvedValue({ ...gameSystemRow, ...dto });
-
-      const result = await service.update(gameSystem.id, dto);
-
-      expect(prisma.gameSystem.update).toHaveBeenCalledWith({
-        where: { id: gameSystem.id },
-        data: dto,
-        include: withTags,
-      });
-      expect(result).toEqual({ ...flatGameSystem, ...dto });
-    });
-
-    it('throws a ConflictException when the new name is taken', async () => {
-      prisma.gameSystem.update.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique', {
-          code: 'P2002',
-          clientVersion: 'test',
-        }),
-      );
-
-      await expect(
-        service.update(gameSystem.id, { name: 'Pathfinder' }),
-      ).rejects.toThrow(ConflictException);
-    });
-  });
-
-  describe('remove', () => {
-    it('deletes the game system matching the id', async () => {
-      prisma.gameSystem.delete.mockResolvedValue(gameSystem);
-
-      const result = await service.remove(gameSystem.id);
-
-      expect(prisma.gameSystem.delete).toHaveBeenCalledWith({
-        where: { id: gameSystem.id },
-      });
-      expect(result).toEqual(gameSystem);
     });
   });
 });

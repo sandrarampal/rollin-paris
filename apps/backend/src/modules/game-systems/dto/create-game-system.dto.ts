@@ -11,7 +11,7 @@ import {
 } from 'class-validator';
 
 // Avant validation : « Pathfinder  » ne doit pas contourner l'unicité du nom
-export const trimString = ({ value }: { value: unknown }) =>
+const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export class CreateGameSystemDto {

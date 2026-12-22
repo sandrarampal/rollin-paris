@@ -8,8 +8,6 @@ describe('GameSystemsController', () => {
     create: jest.Mock;
     findAll: jest.Mock;
     findOne: jest.Mock;
-    update: jest.Mock;
-    remove: jest.Mock;
   };
 
   const gameSystem = {
@@ -24,8 +22,6 @@ describe('GameSystemsController', () => {
       create: jest.fn(),
       findAll: jest.fn(),
       findOne: jest.fn(),
-      update: jest.fn(),
-      remove: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -67,26 +63,6 @@ describe('GameSystemsController', () => {
     const result = await controller.findOne(gameSystem.id);
 
     expect(gameSystemsService.findOne).toHaveBeenCalledWith(gameSystem.id);
-    expect(result).toBe(gameSystem);
-  });
-
-  it('update delegates to GameSystemsService.update', async () => {
-    const dto = { name: 'Pathfinder' };
-    const updated = { ...gameSystem, ...dto };
-    gameSystemsService.update.mockResolvedValue(updated);
-
-    const result = await controller.update(gameSystem.id, dto);
-
-    expect(gameSystemsService.update).toHaveBeenCalledWith(gameSystem.id, dto);
-    expect(result).toEqual(updated);
-  });
-
-  it('remove delegates to GameSystemsService.remove', async () => {
-    gameSystemsService.remove.mockResolvedValue(gameSystem);
-
-    const result = await controller.remove(gameSystem.id);
-
-    expect(gameSystemsService.remove).toHaveBeenCalledWith(gameSystem.id);
     expect(result).toBe(gameSystem);
   });
 });

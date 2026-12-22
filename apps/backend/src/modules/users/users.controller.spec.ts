@@ -5,7 +5,6 @@ import { UsersService } from './users.service';
 describe('UsersController', () => {
   let controller: UsersController;
   let usersService: {
-    findAll: jest.Mock;
     search: jest.Mock;
     findOne: jest.Mock;
     update: jest.Mock;
@@ -25,7 +24,6 @@ describe('UsersController', () => {
 
   beforeEach(async () => {
     usersService = {
-      findAll: jest.fn(),
       search: jest.fn(),
       findOne: jest.fn(),
       update: jest.fn(),
@@ -49,15 +47,6 @@ describe('UsersController', () => {
 
     await expect(controller.search({ pseudo: 'bru' })).resolves.toEqual([]);
     expect(usersService.search).toHaveBeenCalledWith('bru');
-  });
-
-  it('findAll delegates to UsersService.findAll', async () => {
-    usersService.findAll.mockResolvedValue([safeUser]);
-
-    const result = await controller.findAll();
-
-    expect(usersService.findAll).toHaveBeenCalled();
-    expect(result).toEqual([safeUser]);
   });
 
   it('findOne delegates to UsersService.findOne with the current user id', async () => {
