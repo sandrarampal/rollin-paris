@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import LoadingScreen from "@/components/LoadingScreen";
 import useAuth from "@/hook/useAuth";
 import getRedirectPath from "@/utils/getRedirectPath";
 
@@ -60,13 +61,17 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     router,
   ]);
 
-  // Rien n'est affiché tant qu'on ne sait pas si l'utilisateur est connecté,
-  // pour ne pas laisser apparaître une page à laquelle il n'a pas accès.
-  const shouldHide =
-    (!isPublic && (isLoading || !isAuthenticated)) ||
-    (isGuestOnly && (isLoading || isAuthenticated));
+  // Tant qu'on ne sait pas si l'utilisateur est connecté, un écran d'attente
+  // remplace la page, à laquelle il n'a peut-être pas accès.
+  if (isLoading && (!isPublic || isGuestOnly)) {
+    return <LoadingScreen />;
+  }
 
-  if (shouldHide) {
+  // Redirection en cours (voir l'effet ci-dessus) : rien n'est affiché
+  const isRedirecting =
+    (!isPublic && !isAuthenticated) || (isGuestOnly && isAuthenticated);
+
+  if (isRedirecting) {
     return null;
   }
 

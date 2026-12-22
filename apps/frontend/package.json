@@ -24,19 +24,21 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "jest": "^30.0.0",
+    "jest-environment-jsdom": "^30.5.2",
     "tailwindcss": "^4",
     "ts-jest": "^29.2.5",
     "typescript": "^5"
   },
   "jest": {
     "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
+    "testRegex": ".*\\.spec\\.tsx?$",
     "transform": {
-      "^.+\\.ts$": [
+      "^.+\\.tsx?$": [
         "ts-jest",
         {
           "tsconfig": {
             "module": "commonjs",
+            "jsx": "react-jsx",
             "isolatedModules": true
           }
         }
