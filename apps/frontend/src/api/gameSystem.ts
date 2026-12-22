@@ -7,10 +7,6 @@ export interface CreateGameSystemPayload {
   tags?: string[];
 }
 
-export type UpdateGameSystemPayload = Partial<
-  Omit<CreateGameSystemPayload, "tags">
->;
-
 export function createGameSystem(
   payload: CreateGameSystemPayload,
 ): Promise<GameSystem> {
@@ -26,20 +22,4 @@ export function getGameSystems(): Promise<GameSystem[]> {
 
 export function getGameSystem(id: string): Promise<GameSystem> {
   return apiFetch<GameSystem>(`/game-systems/${encodeURIComponent(id)}`);
-}
-
-export function updateGameSystem(
-  payload: UpdateGameSystemPayload,
-  id: string,
-): Promise<GameSystem> {
-  return apiFetch<GameSystem>(`/game-systems/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
-}
-
-export function deleteGameSystem(id: string): Promise<void> {
-  return apiFetch(`/game-systems/${encodeURIComponent(id)}`, {
-    method: "DELETE",
-  });
 }

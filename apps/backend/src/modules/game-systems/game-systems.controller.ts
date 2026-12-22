@@ -1,15 +1,6 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Put,
-  Param,
-  Delete,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param } from '@nestjs/common';
 import { GameSystemsService } from './game-systems.service';
 import { CreateGameSystemDto } from './dto/create-game-system.dto';
-import { UpdateGameSystemDto } from './dto/update-game-system.dto';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('game-systems')
@@ -31,18 +22,5 @@ export class GameSystemsController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.gameSystemsService.findOne(id);
-  }
-
-  @Put(':id')
-  update(
-    @Param('id') id: string,
-    @Body() updateGameSystemDto: UpdateGameSystemDto,
-  ) {
-    return this.gameSystemsService.update(id, updateGameSystemDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.gameSystemsService.remove(id);
   }
 }

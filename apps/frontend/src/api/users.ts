@@ -19,10 +19,6 @@ export type UpdateUserPayload = {
   currentPassword?: string;
 };
 
-export function getUsers(): Promise<User[]> {
-  return apiFetch<User[]>("/users");
-}
-
 // Profil public renvoyé par la recherche (sans email)
 export type UserProfile = Pick<User, "id" | "pseudo" | "avatarUrl">;
 

@@ -36,19 +36,19 @@ export class CampaignsController {
   @Post()
   @HttpCode(201)
   create(
-    @Body() createCarDto: CreateCampaignDto,
+    @Body() createCampaignDto: CreateCampaignDto,
     @CurrentUser('sub') gameMasterId: string,
   ) {
-    return this.campaignsService.create(createCarDto, gameMasterId);
+    return this.campaignsService.create(createCampaignDto, gameMasterId);
   }
 
   @Put(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateCarDto: UpdateCampaignDto,
+    @Body() updateCampaignDto: UpdateCampaignDto,
     @CurrentUser('sub') userId: string,
   ) {
-    return this.campaignsService.update(id, updateCarDto, userId);
+    return this.campaignsService.update(id, updateCampaignDto, userId);
   }
 
   @Delete(':id')

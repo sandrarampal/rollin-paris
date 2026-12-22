@@ -3,7 +3,6 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { isUniqueConstraintError } from '../../prisma/prisma-error.util';
 import { CreateGameSystemDto } from './dto/create-game-system.dto';
-import { UpdateGameSystemDto } from './dto/update-game-system.dto';
 
 const WITH_TAGS = {
   tags: { select: { tag: { select: { id: true, name: true } } } },
@@ -59,23 +58,6 @@ export class GameSystemsService {
       include: WITH_TAGS,
     });
     return gameSystem && flattenTags(gameSystem);
-  }
-
-  async update(id: string, updateGameSystemDto: UpdateGameSystemDto) {
-    try {
-      const updated = await this.prisma.gameSystem.update({
-        where: { id },
-        data: updateGameSystemDto,
-        include: WITH_TAGS,
-      });
-      return flattenTags(updated);
-    } catch (error) {
-      throwNameConflict(error, updateGameSystemDto.name);
-    }
-  }
-
-  remove(id: string) {
-    return this.prisma.gameSystem.delete({ where: { id } });
   }
 
   // Tags insensibles à la casse (colonne citext) : « fantasy » réutilise le

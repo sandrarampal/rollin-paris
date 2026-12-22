@@ -20,11 +20,6 @@ import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Get()
-  findAll() {
-    return this.usersService.findAll();
-  }
-
   @Get('search')
   search(@Query() { pseudo }: SearchUsersQueryDto) {
     return this.usersService.search(pseudo);

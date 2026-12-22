@@ -79,16 +79,6 @@ describe('UsersService', () => {
     expect(service).toBeDefined();
   });
 
-  describe('findAll', () => {
-    it('returns the list of users', async () => {
-      prisma.user.findMany.mockResolvedValue([safeUser]);
-
-      const result = await service.findAll();
-
-      expect(result).toEqual([safeUser]);
-    });
-  });
-
   describe('search', () => {
     it('searches pseudos without exposing emails', async () => {
       prisma.user.findMany.mockResolvedValue([]);
