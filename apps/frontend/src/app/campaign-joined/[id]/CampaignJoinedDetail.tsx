@@ -81,7 +81,7 @@ export default function CampaignJoinedDetail({
             Vous ne faites pas partie de cette campagne.{" "}
             <Link
               href={`/campaign-opened/${id}`}
-              className="text-gold hover:underline"
+              className="text-gold underline underline-offset-4"
             >
               Voir son annonce
             </Link>
