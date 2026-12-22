@@ -122,7 +122,7 @@ export default function LoginForm() {
         Pas encore de compte ?{" "}
         <Link
           href={withRedirectParam("/signup")}
-          className="text-gold hover:underline"
+          className="text-gold underline underline-offset-4"
         >
           Créer un compte
         </Link>

@@ -155,7 +155,7 @@ export default function SignupForm() {
         Déjà un compte ?{" "}
         <Link
           href={withRedirectParam("/login")}
-          className="text-gold hover:underline"
+          className="text-gold underline underline-offset-4"
         >
           Se connecter
         </Link>
