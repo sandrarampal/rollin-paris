@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
 
-# Un nouveau push sur la même PR annule le run précédent
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -25,6 +24,35 @@ jobs:
       - run: npm test -w api
       - run: npm run build -w api
 
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DATABASE_URL_UNPOOLED: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:deploy -w api
+      - run: npm run prisma:check -w api
+
   web:
     runs-on: ubuntu-latest
     steps:
@@ -36,5 +64,4 @@ jobs:
       - run: npm ci
       - run: npm run lint -w web
       - run: npm test -w web
-      # Le build Next.js vérifie aussi les types TypeScript
       - run: npm run build -w web
